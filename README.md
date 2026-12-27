@@ -10,6 +10,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `styles.css` | The look. Change the yellow with `--yellow` at the top |
 | `app.js` | How the app works. Lift videos are in `VIDS` near the top |
 | `coach.js`, `coach.css` | The coach dashboard |
+| `coach-plan.js` | Copy for Claude and Import changes, on an athlete's page in the dashboard |
 | `rest.js` | The rest timer in strength sessions, and keeping the screen on while it's used |
 | `data.js` | Everything that talks to Supabase |
 | `config.js` | The Supabase address and publishable key |
@@ -18,6 +19,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `supabase/own-workouts.sql` | The table for workouts athletes add themselves. Run once, after `schema.sql` |
 | `supabase/remove-videos.sql` | Lets the coach remove watched videos. Run once, after `schema.sql` |
 | `supabase/garmin-consent.sql` | Records whether an athlete agrees to their Garmin data being used. Run once, after `schema.sql` |
+| `supabase/change-plan.sql` | Lets the coach change a plan from the dashboard, and undo it. Run once, after `schema.sql` |
 | `supabase/login-email.html` | Wording of the login code email |
 | `tests/security-test.ps1` | Proves athletes can't see each other's data |
 
@@ -25,7 +27,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 
 ### 1. Supabase project
 1. Create a project at supabase.com. Region: **West Europe (London)**. Save the database password in your password manager.
-2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql`, `supabase/remove-videos.sql` and `supabase/garmin-consent.sql`.
+2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql`, `supabase/remove-videos.sql`, `supabase/garmin-consent.sql` and `supabase/change-plan.sql`.
 3. **Authentication > Sign In / Providers**: turn **off** "Allow new users to sign up". Under Email, set the code length to **6**.
 4. **Settings > API Keys**: copy the project address and the **publishable** key into `config.js`.
 
@@ -62,6 +64,11 @@ In the email templates, open **Magic link or OTP**. Subject: `Your REPutation lo
 4. Ask them to open the site on their phone, add it to the home screen, then log in from the icon.
 
 A new block is a new `add_plan` with a new start date. The app switches to it on that day, and older blocks stay in a "Training block" menu. Running `add_plan` again with the **same** start date replaces that plan and keeps its logs, so don't reorder exercises in sessions they've already logged.
+
+## Changing a plan
+Dashboard > open the athlete > **Copy for Claude**, and paste it into Claude chat. When you've agreed what to change, ask for "the changes to import", then **Import changes** and paste them in. Sessions that are already logged can't change. **Import changes** also has an undo.
+
+Once you've changed a plan this way, don't run that athlete's original SQL file again: it would put the old plan back.
 
 ## Deleting an athlete
 Dashboard > open the athlete > **See what they see** > scroll to the bottom > type their name > **Delete everything**. This removes their login, plan, logs and videos for good. Copies you've saved to your computer aren't touched, so delete those yourself, including every backup file with them in. Then download a fresh backup.

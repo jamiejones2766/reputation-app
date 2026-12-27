@@ -135,7 +135,8 @@ function onePerson(t,waiting){
   const top=add(el("section","cohead"),add(el("div"),el("h1","",t.p.name),el("p","sub",(t.plan?t.plan.block:"No plan yet")+" · Garmin data: "+(t.p.garmin_consent_at?"agreed "+dayName(new Date(t.p.garmin_consent_at)):"not agreed"))));
   if(!t.plan)return [top];
   standIn(t);
-  top.append(button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."})));
+  top.append(add(el("div","cobtns"),button("btn2","Copy for Claude",()=>copyForClaude(t)),button("btn2","Import changes",()=>openImport(t)),
+    button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."}))));
   const weeks=el("div","coweeks");
   W.forEach((w,i)=>{const ss=w.d.flat().filter(s=>s.k!=="rest"),b=button("",null,()=>{coWk=i;coPick=null;drawCoach()});
     b.setAttribute("aria-pressed",i===coWk);add(b,el("b","","Week "+(i+1)),el("span","",weekDates(i)),el("span","",ss.filter(isLogged).length+" of "+ss.length+" logged"));weeks.append(b)});
@@ -183,7 +184,7 @@ function detail(item){
   if(clips.length)add(box,el("h3","",clips.every(c=>/^image/.test(c.type||""))?"Photos":"Videos"),add(el("div","clips"),...clips.map(c=>clipEl(c,s))));
   const items=logItems(s);
   if(items.length){
-    const before=i=>{const p=ALL.filter(o=>o.title===s.title&&o.w<s.w&&logs[o.id]&&(logs[o.id].weights||{})[i]).pop();return p?withKg(String(logs[p.id].weights[i])):"–"};
+    const before=i=>{const p=lastTime(s,i);return p?withKg(String(p.v)):"–"};
     const kg=x=>x.ph==="kg used"?withKg:v=>v;
     box.append(el("h3","","Exercises"),grid(["Exercise","Planned","Done","Last time"],items.map((x,i)=>{const v=L&&(L.weights||{})[i];return [x.n,x.s,v?kg(x)(String(v)):"–",before(i)]})));
   }

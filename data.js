@@ -60,6 +60,10 @@ const Data = (() => {
   const setGarmin = async agree => check(await client.rpc("set_garmin_consent", { agree }).abortSignal(limit()));
   const plans = async athleteId => check(await client.from("plans").select("id,block,start_date,data,settings").eq("athlete_id", athleteId).order("start_date").abortSignal(limit()));
 
+  // Coach only: save a changed plan, and the version before the last change (for undo)
+  const changePlan = async (id, was, now) => check(await client.rpc("change_plan", { target_plan: id, plan_was: was, plan_now: now }).abortSignal(limit()));
+  const lastPlan = async id => check(await client.from("plan_history").select("data,replaced_at").eq("plan_id", id).order("id", { ascending: false }).limit(1).abortSignal(limit()).maybeSingle());
+
   // Coach only: every athlete, each with their most recent log
   async function athletes() {
     const people = check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at").eq("role", "athlete").order("name").abortSignal(limit()));
@@ -167,5 +171,5 @@ const Data = (() => {
     return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup, changePlan, lastPlan };
 })();

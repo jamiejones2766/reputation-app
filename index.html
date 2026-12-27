@@ -208,6 +208,20 @@
 <button type="button" class="btn2" id="own-del" hidden>Delete this workout</button>
 </form></dialog>
 
+<dialog id="plan-import" aria-labelledby="im-h">
+<h2 id="im-h">Import changes</h2>
+<div id="im-paste">
+<p class="sub">In Claude chat, ask for "the changes to import". Copy the code block and paste it here. You'll see before and after, and nothing changes until you save.</p>
+<textarea id="im-text" aria-label="Changes from Claude" spellcheck="false" autocomplete="off"></textarea>
+<div class="imbtns"><button type="button" class="main" id="im-go">Check changes</button><button type="button" class="btn2" id="im-undo" hidden></button><button type="button" class="btn2" data-im-close>Cancel</button></div>
+</div>
+<div id="im-check" hidden>
+<div id="im-list"></div>
+<div class="imbtns"><button type="button" class="main" id="im-save">Save</button><button type="button" class="btn2" id="im-back">Back</button><button type="button" class="btn2" data-im-close>Cancel</button></div>
+</div>
+<p class="msg" id="im-msg" role="status"></p>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js" integrity="sha384-UlHjK3F7TCQCEUpnoa1ohMbP2oaWB3Aypv4gMo511vaZ86uUZ0Zv7UzZ0J1zRUT1" crossorigin="anonymous"></script>
 <script src="config.js"></script>
@@ -215,5 +229,6 @@
 <script src="coach.js"></script>
 <script src="app.js"></script>
 <script src="rest.js"></script>
+<script src="coach-plan.js"></script>
 </body>
 </html>

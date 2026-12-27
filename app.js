@@ -81,6 +81,13 @@ const runDist=s=>{const b=(s.blocks||[]).find(x=>x.t==="run");return b?b.dist:""
 /* ==================== SESSION CARDS ==================== */
 
 const logItems=s=>s.blocks.flatMap(b=>["sets","station"].includes(b.t)?b.items:[]);
+// What was lifted the last time this exercise came up in the same session. Goes by name, as JJ may swap exercises
+function lastTime(s,i){
+  const n=logItems(s)[i].n;
+  return ALL.filter(o=>o.title===s.title&&o.w<s.w&&logs[o.id]&&logs[o.id].weights).map(o=>{
+    const x=logItems(o),j=x[i]&&x[i].n===n?i:x.findIndex(y=>y.n===n);
+    return {w:o.w,v:j<0?null:logs[o.id].weights[j]}}).filter(p=>p.v).pop();
+}
 const hasScore=s=>s.blocks.some(b=>["amrap","fortime","emom"].includes(b.t));
 
 // Where tapping a lift goes. Strength sessions only, and only if VIDS has a link for it.
@@ -318,8 +325,8 @@ function fill(s){
     paintPick(fid);paintSets(fid)});
   // Strength: show what she lifted last time on the same session
   if(s.k==="strength")logItems(s).forEach((x,i)=>{
-    const p=ALL.filter(o=>o.title===s.title&&o.w<s.w&&logs[o.id]&&logs[o.id].weights&&logs[o.id].weights[i]).pop();
-    $(s.id+"-p"+i).textContent=p?"Week "+(p.w+1)+": "+withKg(String(logs[p.id].weights[i])):""});
+    const p=lastTime(s,i);
+    $(s.id+"-p"+i).textContent=p?"Week "+(p.w+1)+": "+withKg(String(p.v)):""});
   const box=$(s.id+"-clips"),clips=clipsOf(s);
   const key=clips.map(c=>c.id+(c.removed?"-":"")).join();
   if(box&&box.dataset.key!==key){           // only rebuild when clips change, so a playing video isn't cut off
@@ -568,10 +575,15 @@ async function boot(){
 }
 
 async function loadLogs(){
-  const who=athlete.id,which=plan.id,[got,mine]=await Promise.all([Data.logs(who,which),Data.ownWorkouts(who)]);
+  const who=athlete.id,which=plan.id,[got,mine,all]=await Promise.all([Data.logs(who,which),Data.ownWorkouts(who),Data.plans(who)]);
   if(!athlete||athlete.id!==who||plan.id!==which)return;      // moved on while it was loading
   Object.keys(busy).forEach(id=>{if(logs[id])got[id]=logs[id]}); // don't undo a save in progress
-  own=mine;logs=got;checkedAt=Date.now();refresh();
+  own=mine;logs=got;checkedAt=Date.now();
+  const p=all.find(x=>x.id===which),typing=document.activeElement&&document.activeElement.closest("#days input,#days textarea");
+  if(p&&!typing&&!Object.keys(busy).length&&JSON.stringify(p.data)!==JSON.stringify(plan.data)){   // JJ has changed the plan
+    const week=cur,open=[...document.querySelectorAll("#days details[open]")].map(e=>e.id);
+    plans=all;usePlan(p);cur=week;renderWeek();open.forEach(id=>{const e=$(id);if(e)e.open=true});
+  }else refresh();
   if($("v-prog").style.display==="block")progress();
 }
 

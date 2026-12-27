@@ -24,6 +24,22 @@
 .vids .ic{width:17px;height:17px;margin-right:5px;vertical-align:-3px}
 .said{white-space:pre-line;overflow-wrap:anywhere}
 
+.cobtns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Import changes */
+#plan-import{width:min(900px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+#plan-import::backdrop{background:rgba(0,0,0,.75)}
+#im-text{min-height:180px;font-family:ui-monospace,Consolas,monospace}
+.imbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.imbtns .main{width:auto;margin:0;flex:1 1 220px}
+.imday{padding:14px 0;border-top:1px solid var(--line)}
+.imtwo{display:grid;gap:14px}
+.colines{margin:4px 0 0;padding:0;list-style:none;font-size:15px}
+.colines li{padding:3px 8px;border-left:3px solid transparent;overflow-wrap:anywhere}
+.colines .out{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.colines .in{border-color:var(--ok);background:rgba(123,216,143,.12)}
+@media(min-width:700px){.imtwo{grid-template-columns:1fr 1fr}#plan-import{padding:24px}}
+
 /* To look at */
 .coitem{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .colist{margin-top:10px}

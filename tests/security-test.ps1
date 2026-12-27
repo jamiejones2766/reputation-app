@@ -115,6 +115,11 @@ Test-That "can't delete B" (-not $r.Ok) $r.Status
 
 $r = Invoke-Api PATCH "/rest/v1/profiles?id=eq.$($b.Id)" $a.Token '{"garmin_consent_at":"2027-01-01"}'
 Test-That "can't agree to Garmin sharing for B" (-not $r.Ok) $r.Status
+$change = @{ target_plan = $a.Plan; plan_was = @(); plan_now = @() } | ConvertTo-Json
+$r = Invoke-Api POST '/rest/v1/rpc/change_plan' $a.Token $change
+Test-That "can't use the coach's plan changer" ($r.Status -eq 403) $r.Status
+$r = Invoke-Api GET '/rest/v1/plan_history?select=id' $a.Token
+Test-That "can't see old versions of plans" ($r.Ok -and (Get-Rows $r).Count -eq 0) $r.Text
 $clip = @{ target_athlete = $a.Id; target_plan = $a.Plan; target_sid = $sid; target_clip = 'x' } | ConvertTo-Json
 $r = Invoke-Api POST '/rest/v1/rpc/mark_clip_removed' $a.Token $clip
 Test-That "can't use the coach's video remover" ($r.Status -eq 403) $r.Status
@@ -123,7 +128,7 @@ $r = Invoke-Api POST "/storage/v1/object/sign/form-videos/$($b.File)" $b.Token '
 Test-That "can't delete B's file" $r.Ok $r.Status
 
 Write-Host "`nSomeone who isn't logged in gets nothing"
-foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts') {
+foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts', 'plan_history') {
   $r = Invoke-Api GET "/rest/v1/$t" $null
   Test-That "$t refused" (-not $r.Ok) "$($r.Status) $($r.Text)"
 }
@@ -131,6 +136,8 @@ $r = Invoke-Api POST '/rest/v1/rpc/mark_clip_removed' $null $clip
 Test-That 'video remover refused' (-not $r.Ok) $r.Status
 $r = Invoke-Api POST '/rest/v1/rpc/set_garmin_consent' $null '{"agree":true}'
 Test-That 'Garmin answer refused' (-not $r.Ok) $r.Status
+$r = Invoke-Api POST '/rest/v1/rpc/change_plan' $null $change
+Test-That 'plan changer refused' (-not $r.Ok) $r.Status
 foreach ($kind in 'public', 'authenticated') {
   $r = Invoke-Api GET "/storage/v1/object/$kind/form-videos/$($b.File)" $null
   Test-That "file refused ($kind address)" (-not $r.Ok) $r.Status
