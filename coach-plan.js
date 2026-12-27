@@ -42,7 +42,7 @@ function claudeText(t){
   seen.forEach(s=>{
     const L=logs[s.id];
     say("","Week "+(s.w+1)+", "+dayName(dateOf(s.w,dayIndex(s)))+": "+s.title+(isLogged(s)?". Effort "+(L.effort??"not given")+"/10, niggles "+(L.niggle??"not given")+"/10"+(L.score?", score "+anon(L.score):""):". Video only, not logged"));
-    logItems(s).forEach((x,i)=>{const v=(L.weights||{})[i];say("- "+x.n+", planned "+x.s+": "+(v?anon(amount(x,v)):"nothing logged")+(x.ph==="kg used"&&/\//.test(v||"")?" (set by set)":""))});
+    logItems(s).forEach((x,i)=>{const v=(L.weights||{})[i];say("- "+x.n+", planned "+x.s+": "+(swapped(s,i)?"swapped for "+anon(swapped(s,i))+", ":"")+(v?anon(amount(x,v)):"nothing logged")+(x.ph==="kg used"&&/\//.test(v||"")?" (set by set)":""))});
     if(L.notes)say("Notes: "+anon(L.notes));
     if(clipCount(s))say("Sent: "+clipCount(s)+" (I watch these myself)");
   });

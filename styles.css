@@ -147,6 +147,14 @@ ol.steps li:not(:last-child)::after{content:"";position:absolute;left:12px;top:2
 .sets .top span{font-size:13px;font-weight:400;color:var(--soft)}
 .ex .sets input{margin:0;padding-inline:14px}
 .same{margin-top:2px;font-size:15px}
+/* Swapping an exercise, when the kit is taken */
+.swap{grid-column:1/-1}
+.swap .link{font-size:15px;font-weight:500;color:var(--soft)}
+.swap .msg{margin-top:6px}
+.ex .swap label{font-size:15px}
+.swap input{margin-top:6px}
+.swapped .nm,.swapped>div:first-child label,.swapped a span{text-decoration:line-through;color:var(--soft)}
+.read-only .swap .link{display:none}
 /* Rest timer: sits on top of the bottom menu */
 #rest{position:fixed;z-index:4;inset:auto 0 calc(60px + env(safe-area-inset-bottom,0px)) 0;display:flex;align-items:center;gap:10px;min-height:64px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));background:#fff;border-top:1px solid var(--line)}
 #rest-say{margin-right:auto;font-weight:600}
@@ -167,6 +175,14 @@ textarea{display:block;min-height:88px;resize:vertical}
 .log{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
 .q{margin:14px 0 8px;font-weight:600}
 .pick{display:grid;gap:6px}
+.say{margin-top:8px;font-weight:600}
+.say:empty{display:none}
+.guide{margin-top:4px;color:var(--soft);font-size:15px}
+.guide summary{display:flex;align-items:center;gap:6px;min-height:44px;list-style:none;cursor:pointer;font-weight:600}
+.guide summary::-webkit-details-marker{display:none}
+.guide ol{margin:10px 0;padding-left:28px}
+.guide li{padding:3px 0 3px 4px}
+.guide li::marker{font-weight:700;color:var(--ink)}
 .pick.effort{grid-template-columns:repeat(5,minmax(0,1fr))}
 .pick.niggle{grid-template-columns:repeat(6,minmax(0,1fr))}
 .pick.niggle button:first-child{grid-column:span 2}

@@ -58,6 +58,23 @@ let drafts={};                            // typed but not saved, by field ID. K
 let busy={};                            // sessions being saved right now
 let notice={};                          // last save message per session: {ok,text}
 
+// What each effort score means. Change the wording here
+const EFFORT=[
+  "Basically a nap.",
+  "A stroll to the fridge.",
+  "Easy. You could chat the whole way through.",
+  "Still chatty, just slightly less smug about it.",
+  "Working, but the gossip carries on.",
+  "Getting sweaty. Shorter sentences now.",
+  "Hard. About 3 good reps left, and small talk is cancelled.",
+  "Very hard. 2 reps left. A few words, not all of them polite.",
+  "1 rep left. Questioning your life choices, and your coach.",
+  "Nothing left. You and the floor are best friends now."];
+const effortGuide=()=>`<details class="guide"><summary>${icon("chev","chev")}What do the numbers mean?</summary>
+  <p>It's called RPE, short for "rate of perceived exertion". In plain English: how hard did it feel? Score the session as a whole. Low isn't bad and high isn't better, just be honest.</p>
+  <ol>${EFFORT.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>
+  <p>Pain isn't effort, so log that under niggles. If you feel dizzy, faint or get chest pain, stop and get help.</p></details>`;
+
 const KIND={coach:"With JJ",strength:"Strength",run:"Run",class:"Class"};
 const isLogged=s=>!!(logs[s.id]&&logs[s.id].savedAt);
 const clipsOf=s=>{const L=logs[s.id];return (L&&Array.isArray(L.clips)?L.clips:[]).filter(c=>c&&typeof c.id==="string")};
@@ -83,11 +100,16 @@ const runDist=s=>{const b=(s.blocks||[]).find(x=>x.t==="run");return b?b.dist:""
 /* ==================== SESSION CARDS ==================== */
 
 const logItems=s=>s.blocks.flatMap(b=>["sets","station"].includes(b.t)?b.items:[]);
-// What was lifted the last time this exercise came up in the same session. Goes by name, as JJ may swap exercises
-function lastTime(s,i){
-  const n=logItems(s)[i].n;
+// If the kit was taken, an athlete can say what they did instead. It's saved with the weights as "s" and the
+// exercise's position, so {"0":"60","s0":"Leg press"} means 60 on the leg press in place of exercise 0.
+const canSwap=s=>s.k==="strength";
+const swapped=(s,i)=>{const v=((logs[s.id]||{}).weights||{})["s"+i];return typeof v==="string"?v:""};
+const didName=(s,i)=>swapped(s,i)||logItems(s)[i].n;
+const sameName=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+// What was lifted the last time this exercise came up in the same session. Goes by name, as exercises can be swapped
+function lastTime(s,i,now=didName(s,i)){
   return ALL.filter(o=>o.title===s.title&&o.w<s.w&&logs[o.id]&&logs[o.id].weights).map(o=>{
-    const x=logItems(o),j=x[i]&&x[i].n===n?i:x.findIndex(y=>y.n===n);
+    const n=logItems(o).length,is=k=>k<n&&sameName(didName(o,k),now),j=is(i)?i:Array.from({length:n},(_,k)=>k).findIndex(is);
     return {w:o.w,v:j<0?null:logs[o.id].weights[j]}}).filter(p=>p.v).pop();
 }
 const scored=s=>s.blocks.filter(b=>["amrap","fortime","emom"].includes(b.t)).length;
@@ -106,7 +128,20 @@ function exHTML(x,s,i){
   return `<div class="ex${n||x.ph==="notes"||x.ph.length>10?" wide":""}">
     <div>${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
     ${n?setsHTML(x,fid,n):`<input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">`}
+    ${canSwap(s)?swapHTML(x,s.id+"-s"+i):""}
   </div>`;
+}
+function swapHTML(x,id){
+  return `<div class="swap"><button type="button" class="link" data-swap="${id}" aria-label="Swap ${esc(x.n)}">Swap this</button>
+    <div id="${id}-box" hidden><label for="${id}">What did you do instead?</label><input id="${id}" placeholder="like leg press" maxlength="60" autocomplete="off">
+    <p class="msg">Pick something similar that doesn't set off a niggle. Not sure? Ask JJ.</p></div></div>`;
+}
+// Show the box if there's a swap or it was just opened, and cross out the planned exercise once there's a swap
+function paintSwap(id,open){
+  const e=$(id);if(!e)return;
+  const on=!!e.value.trim(),box=$(id+"-box"),b=document.querySelector(`[data-swap="${id}"]`);
+  if(open!=null)box.hidden=!open;else if(on)box.hidden=false;else if(!canLog())box.hidden=true;
+  b.textContent=box.hidden?"Swap this":on?"Undo swap":"Cancel";e.closest(".ex").classList.toggle("swapped",on);
 }
 
 // One box per set. The hidden input holds them joined together, which is what gets saved.
@@ -149,7 +184,7 @@ function blockHTML(b,s,first){
 // Tap buttons for effort and niggles. The hidden input holds the value that gets saved.
 function pickHTML(fid,cls,label,from,to){
   const btns=Array.from({length:to-from+1},(_,i)=>`<button type="button" data-pick="${fid}" data-v="${from+i}" aria-pressed="false">${from+i}</button>`).join("");
-  return `<p class="q" id="${fid}-l">${label}</p><div class="pick ${cls}" role="group" aria-labelledby="${fid}-l">${btns}</div><input type="hidden" id="${fid}">`;
+  return `<p class="q" id="${fid}-l">${label}</p><div class="pick ${cls}" role="group" aria-labelledby="${fid}-l">${btns}</div><input type="hidden" id="${fid}">${cls==="effort"?`<p class="say" id="${fid}-say" role="status"></p>${effortGuide()}`:""}`;
 }
 
 function logHTML(s){
@@ -325,25 +360,28 @@ $("own-form").addEventListener("input",()=>{ownSay("");resetOwnDelete();localSto
 
 /* ==================== LOG FORM ==================== */
 
-function fieldIds(s){const ids=logItems(s).map((x,i)=>s.id+"-w"+i);if(hasScore(s))ids.push(s.id+"-score");return ids.concat([s.id+"-effort",s.id+"-niggle",s.id+"-notes"])}
+function fieldIds(s){const ids=logItems(s).flatMap((x,i)=>canSwap(s)?[s.id+"-w"+i,s.id+"-s"+i]:[s.id+"-w"+i]);if(hasScore(s))ids.push(s.id+"-score");return ids.concat([s.id+"-effort",s.id+"-niggle",s.id+"-notes"])}
 
 function fill(s){
   const L=logs[s.id];
   fieldIds(s).forEach(fid=>{const e=$(fid);if(!e||e===document.activeElement)return;
     if(fid in drafts)e.value=drafts[fid];
-    else if(L){const k=fid.slice(s.id.length+1);const v=k[0]==="w"&&/^w\d+$/.test(k)?(L.weights||{})[k.slice(1)]:L[k];e.value=v==null?"":String(v)}
-    paintPick(fid);paintSets(fid)});
+    else if(L){const k=fid.slice(s.id.length+1);const v=/^w\d+$/.test(k)?(L.weights||{})[k.slice(1)]:/^s\d+$/.test(k)?(L.weights||{})[k]:L[k];e.value=v==null?"":String(v)}
+    paintPick(fid);paintSets(fid);if(/-s\d+$/.test(fid))paintSwap(fid)});
   // Strength: show what she lifted last time on the same session
-  if(s.k==="strength")logItems(s).forEach((x,i)=>{
-    const p=lastTime(s,i);
-    paintLast(s.id+"-w"+i,p);
-    $(s.id+"-p"+i).textContent=p&&!setCount(x)?"Week "+(p.w+1)+": "+amount(x,p.v):""});
+  if(s.k==="strength")logItems(s).forEach((x,i)=>paintPrev(s,i));
   const box=$(s.id+"-clips"),clips=clipsOf(s);
   const key=clips.map(c=>c.id+(c.removed?"-":"")).join();
   if(box&&box.dataset.key!==key){           // only rebuild when clips change, so a playing video isn't cut off
     box.dataset.key=key;box.replaceChildren();
     clips.forEach(c=>box.append(clipEl(c,s)))}
   showSaveState(s);
+}
+
+function paintPrev(s,i){
+  const x=logItems(s)[i],now=$(s.id+"-s"+i).value.trim(),p=lastTime(s,i,now||x.n);   // goes by the swap, if there is one
+  paintLast(s.id+"-w"+i,p);
+  $(s.id+"-p"+i).textContent=p&&!setCount(x)?"Week "+(p.w+1)+": "+amount(x,p.v):"";
 }
 
 // One video or photo. The private link is fetched when the clip is drawn, and once more if it has expired.
@@ -389,7 +427,8 @@ function clipTools(c,s){
 
 
 function paintPick(fid){
-  const v=$(fid).value;
+  const v=$(fid).value,say=$(fid+"-say");
+  if(say)say.textContent=v?v+": "+EFFORT[v-1]:"";
   document.querySelectorAll(`[data-pick="${fid}"]`).forEach(b=>{
     b.setAttribute("aria-pressed",b.dataset.v===v);
     b.classList.toggle("under",v!==""&&+b.dataset.v<+v)});
@@ -415,7 +454,7 @@ function applyAccess(){
   // Coach view, or no consent yet: everything shows, nothing can be changed
   const ok=canLog();
   document.body.classList.toggle("can-upload",ok);document.body.classList.toggle("read-only",!ok);
-  document.querySelectorAll("#days input,#days textarea,#days [data-pick],#days [data-save]").forEach(e=>e.disabled=!ok);
+  document.querySelectorAll("#days input,#days textarea,#days [data-pick],#days [data-save],#days [data-swap]").forEach(e=>e.disabled=!ok);
 }
 
 // What to tell her when something doesn't save
@@ -427,7 +466,8 @@ const problem=(e,other)=>({
 
 async function save(id){
   const s=ALL.find(x=>x.id===id);if(!s||busy[id]||!canLog())return;
-  const weights={};logItems(s).forEach((x,i)=>{const v=$(id+"-w"+i).value.trim().slice(0,150);if(v)weights[i]=v});
+  const weights={};logItems(s).forEach((x,i)=>{const v=$(id+"-w"+i).value.trim().slice(0,150);if(v)weights[i]=v;
+    const w=canSwap(s)?$(id+"-s"+i).value.trim().slice(0,60):"";if(w)weights["s"+i]=w[0].toUpperCase()+w.slice(1)});
   const num=e=>e.value===""?null:Number(e.value);
   const doc={sid:id,week:s.w+1,title:s.title,weights,effort:num($(id+"-effort")),niggle:num($(id+"-niggle")),notes:$(id+"-notes").value.trim().slice(0,2000),savedAt:Date.now()};
   if(hasScore(s))doc.score=$(id+"-score").value.trim().slice(0,40);
@@ -490,9 +530,9 @@ function progress(){
   $("p-tests").replaceChildren(...rows.map(r=>{const tr=el("tr");[r[0],r[1],"–"].forEach(v=>tr.append(el("td",v==="–"?"none":"",v)));return tr}));
 
   // Latest weight per exercise, with a bar per week when every entry is a plain number
-  const lifts={};
+  const lifts=Object.create(null);           // no built-in names, as an athlete can type any
   ALL.filter(s=>s.k==="strength").forEach(s=>{const L=logs[s.id];if(!L||!L.weights)return;
-    logItems(s).forEach((x,i)=>{if(L.weights[i])(lifts[x.n]=lifts[x.n]||[]).push({v:String(L.weights[i]),w:s.w,x})})});
+    logItems(s).forEach((x,i)=>{if(L.weights[i]){const n=didName(s,i);(lifts[n]=lifts[n]||[]).push({v:String(L.weights[i]),w:s.w,x})}})});
   const names=Object.keys(lifts);
   $("p-lnone").style.display=names.length?"none":"block";
   $("p-lifts").replaceChildren(...names.map(n=>{
@@ -543,6 +583,10 @@ document.addEventListener("click",e=>{
   const pk=hit("data-pick");if(pk){         // tap again to clear
     const i=$(pk.dataset.pick);i.value=i.value===pk.dataset.v?"":pk.dataset.v;paintPick(i.id);
     i.dispatchEvent(new Event("input",{bubbles:true}));return}
+  const sw=hit("data-swap");if(sw){          // open the box, or clear the swap
+    const id=sw.dataset.swap,i=$(id),was=i.value,open=$(id+"-box").hidden;
+    if(!open)i.value="";
+    paintSwap(id,open);if(open)i.focus();else if(was)i.dispatchEvent(new Event("input",{bubbles:true}));return}
   const sv=hit("data-save");if(sv){save(sv.dataset.save);return}
   const tm=hit("data-timer");if(tm){timer(tm);return}
   const tb=e.target.closest("nav button");if(tb){tab({"t-plan":"plan","t-cal":"cal","t-ready":"ready","t-prog":"prog"}[tb.id]);scrollTo(0,0)}
@@ -554,7 +598,8 @@ document.addEventListener("input",e=>{
   if(!e.target.id||!/^w\d+-/.test(e.target.id))return;
   drafts[e.target.id]=e.target.value;keepDrafts();
   const s=ALL.find(x=>e.target.id.startsWith(x.id+"-"));
-  if(s){delete notice[s.id];showSaveState(s)}
+  if(s){delete notice[s.id];showSaveState(s);
+    const m=/-s(\d+)$/.exec(e.target.id);if(m){paintSwap(e.target.id);paintPrev(s,+m[1])}}
 });
 document.addEventListener("change",e=>{const u=e.target.closest("[data-up]");if(u&&u.files[0]){upload(u.dataset.up,u.files[0]);u.value=""}});
 
