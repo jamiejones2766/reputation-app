@@ -68,6 +68,8 @@ const month=dt=>dt.toLocaleDateString("en-GB",{month:"short"});
 const dayName=dt=>DN[(dt.getDay()+6)%7]+" "+dt.getDate()+" "+month(dt);
 const weekDates=w=>{const a=dateOf(w,0),b=dateOf(w,6);return a.getDate()+(month(a)===month(b)?"":" "+month(a))+" to "+b.getDate()+" "+month(b)};
 const withKg=v=>/^[\d. \/–]*\d$|^\d[\d. \/–]*–$/.test(v)?v+" kg":v;
+// Only a box that asks for kg gets "kg" after the number, not reps or help used
+const amount=(x,v)=>x.ph==="kg used"?withKg(String(v)):String(v);
 /* Weights per set. Every lift still saves one piece of text: "20" when all sets match, or "20 / 22.5 / 25".
    A set left empty saves as a dash. */
 const setCount=x=>{const m=/^(\d+) x /.exec(x.s||"");return x.ph==="kg used"&&m&&+m[1]>1&&+m[1]<9?+m[1]:0};
@@ -88,7 +90,8 @@ function lastTime(s,i){
     const x=logItems(o),j=x[i]&&x[i].n===n?i:x.findIndex(y=>y.n===n);
     return {w:o.w,v:j<0?null:logs[o.id].weights[j]}}).filter(p=>p.v).pop();
 }
-const hasScore=s=>s.blocks.some(b=>["amrap","fortime","emom"].includes(b.t));
+const scored=s=>s.blocks.filter(b=>["amrap","fortime","emom"].includes(b.t)).length;
+const hasScore=s=>scored(s)>0;
 
 // Where tapping a lift goes. Strength sessions only, and only if VIDS has a link for it.
 function vidURL(x,s){
@@ -100,7 +103,7 @@ function vidURL(x,s){
 function exHTML(x,s,i){
   const fid=s.id+"-w"+i,url=vidURL(x,s),n=setCount(x);
   const name=url?`<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(x.n)}: watch on YouTube">${icon("play")}<span>${esc(x.n)}</span></a>`:n?`<b class="nm">${esc(x.n)}</b>`:`<label for="${fid}">${esc(x.n)}</label>`;
-  return `<div class="ex${n||x.ph==="notes"?" wide":""}">
+  return `<div class="ex${n||x.ph==="notes"||x.ph.length>10?" wide":""}">
     <div>${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
     ${n?setsHTML(x,fid,n):`<input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">`}
   </div>`;
@@ -108,7 +111,7 @@ function exHTML(x,s,i){
 
 // One box per set. The hidden input holds them joined together, which is what gets saved.
 function setsHTML(x,fid,n){
-  return `<div class="sets">${Array.from({length:n},(_,k)=>`<label><span>Set ${k+1}</span><input data-set="${fid}" aria-label="${esc(x.n)}, set ${k+1}, kg" placeholder="kg" maxlength="12" autocomplete="off"></label>`).join("")}</div>
+  return `<div class="sets"><div class="top" aria-hidden="true"><span>Set</span><span data-lasthead="${fid}"></span><span>Today, kg</span></div>${Array.from({length:n},(_,k)=>`<label><span>${k+1}</span><em data-last="${fid}"></em><input data-set="${fid}" aria-label="${esc(x.n)}, set ${k+1}, kg" placeholder="kg" maxlength="12" autocomplete="off"></label>`).join("")}</div>
     <button type="button" class="link same" data-same="${fid}" hidden>Same weight for every set</button><input type="hidden" id="${fid}">`;
 }
 const setBoxes=fid=>[...document.querySelectorAll(`[data-set="${fid}"]`)];
@@ -122,6 +125,14 @@ function paintSets(fid){
   splitSets($(fid).value,b.length).forEach((v,k)=>{b[k].value=v});paintSame(fid);
 }
 
+// Last time's weights, one beside each set
+function paintLast(fid,p){
+  const cells=[...document.querySelectorAll(`[data-last="${fid}"]`)];if(!cells.length)return;
+  const v=p?splitSets(p.v,cells.length):[];
+  cells.forEach((c,k)=>{c.textContent=v[k]?v[k]+(/^[\d.]+$/.test(v[k])?" kg":""):""});
+  document.querySelector(`[data-lasthead="${fid}"]`).textContent=p?"Last time":"";
+}
+
 function blockHTML(b,s,first){
   const h=b.h?`<h4>${esc(b.h)}</h4>`:"";
   if(b.t==="note")return `<div class="blk">${h}<p class="note">${esc(b.text)}</p></div>`;
@@ -131,7 +142,7 @@ function blockHTML(b,s,first){
   if(["amrap","fortime","emom"].includes(b.t)){
     const lab={amrap:"AMRAP",fortime:"For time",emom:"EMOM"}[b.t];
     return `<div class="blk"><h4>${lab}${b.cap?" · "+esc(b.cap):""}</h4>${b.items.map(x=>`<div class="ex plain"><span>${esc(x.n)}</span><span class="r">${esc(x.s)}</span></div>`).join("")}
-    <div class="timer"><output id="${s.id}-clock">0:00</output><button class="btn2" data-timer="${s.id}" data-dir="${b.t==="amrap"?"down":"up"}" data-cap="${b.capS||0}">Start</button></div></div>`}
+    <div class="timer"><output>0:00</output><button class="btn2" data-timer="${s.id}" data-dir="${b.t==="amrap"?"down":"up"}" data-cap="${b.capS||0}">Start</button></div></div>`}
   return "";
 }
 
@@ -144,7 +155,7 @@ function pickHTML(fid,cls,label,from,to){
 function logHTML(s){
   const id=s.id;
   return `<div class="log"><h4>Log this session</h4>
-  ${hasScore(s)?`<label class="q" for="${id}-score">Score</label><input id="${id}-score" placeholder="rounds or time" autocomplete="off">`:""}
+  ${hasScore(s)?`<label class="q" for="${id}-score">Score</label><input id="${id}-score" placeholder="${scored(s)>1?"one for each part, like 25 / 15":"rounds or time"}" autocomplete="off">`:""}
   ${pickHTML(id+"-effort","effort","Effort out of 10",1,10)}
   ${pickHTML(id+"-niggle","niggle","Niggles out of 10 (0 is none)",0,10)}
   <p class="q"><label for="${id}-notes">Notes</label></p>
@@ -167,7 +178,7 @@ function sessHTML(s){
 
 /* ==================== PLAN TAB ==================== */
 
-// Yellow panel: today's sessions, or the first one coming up.
+// Panel at the top: today's sessions, or the first one coming up.
 function renderHero(){
   const box=$("hero"),n=Math.round((today-START)/864e5);
   const day=i=>W[Math.floor(i/7)].d[i%7];
@@ -178,8 +189,7 @@ function renderHero(){
   const rows=i<W.length*7?day(i).filter(s=>s.k!=="rest").map(s=>`<button data-go="${s.id}"><span class="tile">${icon(isLogged(s)?"check":s.k)}</span><span class="st"><b>${esc(s.title)}</b><span>${[runDist(s),s.when,isLogged(s)?"Logged":""].filter(Boolean).map(esc).join(" · ")}</span></span>${icon("go")}</button>`).join(""):"";
   const head=(label,k)=>`<div class="when"><b>${label}</b><span>${dayName(dateOf(Math.floor(k/7),k%7))}</span></div>`;
   const resting=n>=0&&i!==n;
-  box.innerHTML=`<svg class="lanes" viewBox="0 0 340 300" aria-hidden="true">${[0,22,44,66,88].map(k=>`<rect x="${10+k}" y="${10+k}" width="${420-2*k}" height="${280-2*k}" rx="${140-k}"/>`).join("")}</svg>`
-    +(resting?head("Today",n)+`<p class="restline">${esc(day(n)[0].text)}</p>`:"")
+  box.innerHTML=(resting?head("Today",n)+`<p class="restline">${esc(day(n)[0].text)}</p>`:"")
     +(rows?head(n<0?"First session":resting?"Next up":"Today",i)+rows:"");
 }
 
@@ -326,7 +336,8 @@ function fill(s){
   // Strength: show what she lifted last time on the same session
   if(s.k==="strength")logItems(s).forEach((x,i)=>{
     const p=lastTime(s,i);
-    $(s.id+"-p"+i).textContent=p?"Week "+(p.w+1)+": "+withKg(String(p.v)):""});
+    paintLast(s.id+"-w"+i,p);
+    $(s.id+"-p"+i).textContent=p&&!setCount(x)?"Week "+(p.w+1)+": "+amount(x,p.v):""});
   const box=$(s.id+"-clips"),clips=clipsOf(s);
   const key=clips.map(c=>c.id+(c.removed?"-":"")).join();
   if(box&&box.dataset.key!==key){           // only rebuild when clips change, so a playing video isn't cut off
@@ -442,12 +453,19 @@ async function upload(id,file){
   }catch(e){say(navigator.onLine===false?"The connection dropped, so the video didn't upload. Try again when you're back online.":"Upload didn't work. Try again, or try a shorter clip.")}
 }
 
-const timers={};
+const timers=new Map();                   // by button, as a session can have more than one
 function timer(btn){
-  const id=btn.dataset.timer,out=$(id+"-clock"),dir=btn.dataset.dir,cap=+btn.dataset.cap||0;
-  if(timers[id]){clearInterval(timers[id].h);delete timers[id];btn.textContent="Start";return}
+  const out=btn.previousElementSibling,down=btn.dataset.dir==="down",cap=+btn.dataset.cap||0;
+  const stop=()=>{clearInterval(timers.get(btn));timers.delete(btn);btn.textContent="Start"};
+  if(timers.has(btn))return stop();
   const t0=Date.now();btn.textContent="Stop";
-  timers[id]={h:setInterval(()=>{let s=Math.floor((Date.now()-t0)/1000);if(dir==="down"&&cap)s=Math.max(0,cap-s);out.value=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(dir==="down"&&cap&&s===0){clearInterval(timers[id].h);delete timers[id];btn.textContent="Start"}},250)};
+  timers.set(btn,setInterval(()=>{
+    if(!btn.isConnected)return stop();    // the week was redrawn
+    let s=Math.floor((Date.now()-t0)/1000);if(cap)s=Math.min(s,cap);
+    const show=down&&cap?cap-s:s;
+    out.value=Math.floor(show/60)+":"+String(show%60).padStart(2,"0");
+    if(cap&&s===cap)stop();
+  },250));
 }
 
 /* ==================== PROGRESS TAB ==================== */
@@ -459,6 +477,7 @@ function progress(){
   // Runs: one column per week, one tile per run. Tap a tile to open it.
   const runs=ALL.filter(s=>s.k==="run"||/5k time trial/.test(s.title));
   const goal=settings.runGoal||runs.length;
+  $("p-runs-card").hidden=!goal;            // no runs in this plan
   $("p-runs-h").textContent=settings.runHeading||"Runs";$("p-goal").textContent=settings.runGoalText||"";
   $("p-runs").textContent=Math.min(runs.filter(isLogged).length,goal);$("p-of").textContent="of "+goal;
   $("p-grid").innerHTML=W.map((_,w)=>`<div class="col"><span class="wk">Week ${w+1}</span>${runs.filter(s=>s.w===w).map(s=>`<button data-go="${s.id}" class="${isLogged(s)?"on":""}" aria-label="Week ${w+1}, ${esc(s.title)} ${esc(runDist(s))}${isLogged(s)?", logged":""}">${icon(isLogged(s)?"check":"run")}${esc(runDist(s)||"5k trial")}</button>`).join("")}</div>`).join("");
@@ -473,7 +492,7 @@ function progress(){
   // Latest weight per exercise, with a bar per week when every entry is a plain number
   const lifts={};
   ALL.filter(s=>s.k==="strength").forEach(s=>{const L=logs[s.id];if(!L||!L.weights)return;
-    logItems(s).forEach((x,i)=>{if(L.weights[i])(lifts[x.n]=lifts[x.n]||[]).push({v:String(L.weights[i]),w:s.w})})});
+    logItems(s).forEach((x,i)=>{if(L.weights[i])(lifts[x.n]=lifts[x.n]||[]).push({v:String(L.weights[i]),w:s.w,x})})});
   const names=Object.keys(lifts);
   $("p-lnone").style.display=names.length?"none":"block";
   $("p-lifts").replaceChildren(...names.map(n=>{
@@ -481,8 +500,8 @@ function progress(){
     const nums=list.map(o=>topSet(o.v)),max=Math.max(...nums);
     const bars=el("span","bars");bars.setAttribute("aria-hidden","true");
     if(max>0)for(let w=0;w<W.length;w++){const k=list.findIndex(o=>o.w===w),b=el("i",k<0?"":list[k]===last?"last":"on");b.style.height=(k<0?0:nums[k]/max*100)+"%";bars.append(b)}
-    const top=nums[nums.length-1],many=last.v.includes("/")&&top>=0;
-    const v=el("span","v",many?top+" kg":withKg(last.v));if(many)v.append(el("small","",last.v));v.append(el("small","","Week "+(last.w+1)));
+    const top=nums[nums.length-1],many=last.x.ph==="kg used"&&last.v.includes("/")&&top>=0;
+    const v=el("span","v",many?top+" kg":amount(last.x,last.v));if(many)v.append(el("small","",last.v));v.append(el("small","","Week "+(last.w+1)));
     row.append(el("span","n",n),bars,v);return row}));
 }
 

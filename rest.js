@@ -8,11 +8,14 @@
 
   /* ---------- What's on screen ---------- */
 
+  // The phone's keyboard pushes the bar up over the box being typed in, so it hides until typing stops
+  const typing = () => !!document.activeElement && document.activeElement.matches("textarea, input:not([type=checkbox], [type=file], [type=hidden])");
   const inSession = () => $("v-plan").style.display !== "none" && !!document.querySelector("#days details.strength[open]");
   function paint() {
     const left = Math.max(0, Math.ceil((end - Date.now()) / 1000)), running = end > 0, bar = $("rest");
-    bar.hidden = !me || me.role === "coach" || !(running || inSession());
-    document.body.classList.toggle("rest-bar", !bar.hidden);
+    const wanted = !!me && me.role !== "coach" && (running || inSession());
+    bar.hidden = !wanted || typing();
+    document.body.classList.toggle("rest-bar", wanted);
     bar.classList.toggle("on", running);
     $("rest-clock").textContent = running ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "";
     $("rest-say").textContent = running ? "Rest" : finished ? "Rest done" : "Rest timer";
@@ -79,6 +82,8 @@
     if (e.target.closest("#rest-stop")) { awakeUntil = Date.now() + AWAKE_AFTER; stop(false); return; }
     paint();                                // a tab, week or session may have changed
   });
+  document.addEventListener("focusin", paint);
+  document.addEventListener("focusout", () => setTimeout(paint, 0));
   document.addEventListener("toggle", paint, true);
   document.addEventListener("change", () => setTimeout(paint, 0));
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() < awakeUntil) keepAwake(); });

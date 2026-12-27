@@ -42,7 +42,7 @@ function claudeText(t){
   seen.forEach(s=>{
     const L=logs[s.id];
     say("","Week "+(s.w+1)+", "+dayName(dateOf(s.w,dayIndex(s)))+": "+s.title+(isLogged(s)?". Effort "+(L.effort??"not given")+"/10, niggles "+(L.niggle??"not given")+"/10"+(L.score?", score "+anon(L.score):""):". Video only, not logged"));
-    logItems(s).forEach((x,i)=>{const v=(L.weights||{})[i];say("- "+x.n+", planned "+x.s+": "+(v?anon(x.ph==="kg used"?withKg(String(v)):v):"nothing logged")+(x.ph==="kg used"&&/\//.test(v||"")?" (set by set)":""))});
+    logItems(s).forEach((x,i)=>{const v=(L.weights||{})[i];say("- "+x.n+", planned "+x.s+": "+(v?anon(amount(x,v)):"nothing logged")+(x.ph==="kg used"&&/\//.test(v||"")?" (set by set)":""))});
     if(L.notes)say("Notes: "+anon(L.notes));
     if(clipCount(s))say("Sent: "+clipCount(s)+" (I watch these myself)");
   });
@@ -57,7 +57,7 @@ function claudeText(t){
     "- Always include \"for\" exactly as it is above. The app uses it to check the changes are for the right athlete.",
     "- Only include days that change. Each one replaces the whole day, so include the sessions that stay the same too.",
     "- Use the same format as the plan above. Session k is coach, strength, run, class or rest. A rest day is one session: {\"k\":\"rest\",\"text\":\"Rest day.\"}",
-    "- Block t is note (h, text), steps (h, items as text), run (kind, dist, target), or sets and station (h, items with n, s, ph and an optional x).",
+    "- Block t is note (h, text), steps (h, items as text), run (kind, dist, target), sets and station (h, items with n, s, ph and an optional x), or amrap, fortime and emom (cap as text like \"12 mins\", capS as the same time in seconds, items with n and s).",
     "- Lifts use s like \"3 x 8\" and ph \"kg used\". Lifts with a demo video, so use these exact names: "+Object.keys(VIDS).filter(k=>VIDS[k]).join("; ")+".",
     "- These sessions are already logged and can't change or move: "+(seen.length?seen.map(s=>"week "+(s.w+1)+" "+DN[dayIndex(s)]+" "+s.title).join("; "):"none yet")+".");
   return out.join("\n");
@@ -107,6 +107,12 @@ function cleanSession(s,at){
       case "steps":return {t:"steps",...h,items:items(b,x=>str(x,"a step",500))};
       case "run":return {t:"run",kind:str(b.kind,"the run type",40),dist:str(b.dist,"the run distance",40),target:str(b.target,"the run target",500)};
       case "sets":case "station":return {t:b.t,...h,items:items(b,x=>({n:str(x&&x.n,"an exercise name",120),s:str(x.s,"sets and reps for "+x.n,120),ph:str(x.ph||(b.t==="sets"?"kg used":"notes"),"ph",30),...opt(null,"x",x.x,500)}))};
+      // Circuits. capS is the timer in seconds, cap is how it reads
+      case "amrap":case "fortime":case "emom":{
+        if(b.capS!=null&&!(Number.isInteger(b.capS)&&b.capS>0&&b.capS<=7200))oops(at+": the timer in "+title+" should be whole seconds, like 720.");
+        if(b.t==="amrap"&&!b.capS)oops(at+": the AMRAP in "+title+" needs a time.");
+        return {t:b.t,...opt(null,"cap",b.cap,40),...(b.capS?{capS:b.capS}:{}),items:items(b,x=>({n:str(x&&x.n,"an exercise name",120),s:str(x.s,"the amount for "+x.n,120)}))};
+      }
       default:return oops(at+": "+title+" has a part the app doesn't know"+(b&&b.t?": "+String(b.t).slice(0,30):"")+".");
     }});
   return {k:s.k,title,...opt(null,"when",s.when,80),blocks};
@@ -116,7 +122,9 @@ function cleanSession(s,at){
 
 // The same thing written with its keys in a different order still counts as the same
 const same=(a,b)=>{const sort=v=>Array.isArray(v)?v.map(sort):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):v;return JSON.stringify(sort(a))===JSON.stringify(sort(b))};
-const dayLines=ss=>ss.flatMap(s=>s.k==="rest"?["Rest: "+s.text]:[s.title+" ("+KIND[s.k]+(s.when?", "+s.when:"")+")",...s.blocks.flatMap(b=>[...(b.h?[b.h+":"]:[]),
+const CIRCUIT={amrap:"AMRAP",fortime:"For time",emom:"EMOM"};
+const circuitLine=b=>CIRCUIT[b.t]?[CIRCUIT[b.t]+(b.cap?", "+b.cap:"")+(b.capS?" (timer "+Math.floor(b.capS/60)+":"+String(b.capS%60).padStart(2,"0")+")":"")+":"]:[];
+const dayLines=ss=>ss.flatMap(s=>s.k==="rest"?["Rest: "+s.text]:[s.title+" ("+KIND[s.k]+(s.when?", "+s.when:"")+")",...s.blocks.flatMap(b=>[...(b.h?[b.h+":"]:[]),...circuitLine(b),
   ...(b.t==="note"?[b.text]:b.t==="run"?[b.kind+" run, "+b.dist+". "+b.target]:(b.items||[]).map(x=>typeof x==="string"?x:x.n+", "+x.s+(x.x?". "+x.x:"")))])]);
 function compare(was,now){
   const days=[];

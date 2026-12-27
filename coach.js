@@ -184,9 +184,8 @@ function detail(item){
   if(clips.length)add(box,el("h3","",clips.every(c=>/^image/.test(c.type||""))?"Photos":"Videos"),add(el("div","clips"),...clips.map(c=>clipEl(c,s))));
   const items=logItems(s);
   if(items.length){
-    const before=i=>{const p=lastTime(s,i);return p?withKg(String(p.v)):"–"};
-    const kg=x=>x.ph==="kg used"?withKg:v=>v;
-    box.append(el("h3","","Exercises"),grid(["Exercise","Planned","Done","Last time"],items.map((x,i)=>{const v=L&&(L.weights||{})[i];return [x.n,x.s,v?kg(x)(String(v)):"–",before(i)]})));
+    const before=i=>{const p=lastTime(s,i);return p?amount(items[i],p.v):"–"};
+    box.append(el("h3","","Exercises"),grid(["Exercise","Planned","Done","Last time"],items.map((x,i)=>{const v=L&&(L.weights||{})[i];return [x.n,x.s,v?amount(x,v):"–",before(i)]})));
   }
   const run=(s.blocks||[]).find(b=>b.t==="run");if(run)add(box,el("h3","","Planned run"),el("p","",run.kind+", "+run.dist+". "+run.target));
   return box;
@@ -200,13 +199,13 @@ function tests(){
   return add(el("section","copanel"),el("h2","","Baselines"),grid(["Test",(settings.baselineCols||["First"])[0]],list.map(b=>[b.test,String(((logs[b.sid]||{}).weights||{})[b.i]||"–")])));
 }
 function runsPanel(){
-  const runs=ALL.filter(s=>s.k==="run"||/5k time trial/.test(s.title)),goal=settings.runGoal||runs.length;
+  const runs=ALL.filter(s=>s.k==="run"||/5k time trial/.test(s.title)),goal=settings.runGoal||runs.length;if(!goal)return null;
   return add(el("section","copanel"),el("h2","",settings.runHeading||"Runs"),add(el("p","big",runs.filter(isLogged).length+" "),el("small","","of "+goal)));
 }
 // Every lift, week by week
 function liftTable(){
   const lifts={};
-  ALL.filter(s=>s.k==="strength").forEach(s=>logItems(s).forEach((x,i)=>{const v=((logs[s.id]||{}).weights||{})[i];if(v){(lifts[x.n]=lifts[x.n]||W.map(()=>[]))[s.w].push(String(v))}}));
+  ALL.filter(s=>s.k==="strength").forEach(s=>logItems(s).forEach((x,i)=>{const v=((logs[s.id]||{}).weights||{})[i];if(v){(lifts[x.n]=lifts[x.n]||W.map(()=>[]))[s.w].push(amount(x,v))}}));
   const names=Object.keys(lifts),box=add(el("section","copanel"),el("h2","","Weights week by week"));
-  return add(box,names.length?grid(["Lift",...W.map((_,w)=>"Week "+(w+1))],names.map(n=>[n,...lifts[n].map(v=>v.length?withKg(v.join(", ")):"–")])):el("p","sub","No weights logged yet."));
+  return add(box,names.length?grid(["Lift",...W.map((_,w)=>"Week "+(w+1))],names.map(n=>[n,...lifts[n].map(v=>v.join(", ")||"–")])):el("p","sub","No weights logged yet."));
 }
