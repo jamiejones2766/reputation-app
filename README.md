@@ -9,11 +9,13 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `index.html` | The screens |
 | `styles.css` | The look. Change the yellow with `--yellow` at the top |
 | `app.js` | How the app works. Lift videos are in `VIDS` near the top |
+| `coach.js`, `coach.css` | The coach dashboard |
 | `data.js` | Everything that talks to Supabase |
 | `config.js` | The Supabase address and publishable key |
 | `privacy.html` | Privacy notice |
 | `supabase/schema.sql` | Tables and security rules. Run once |
 | `supabase/own-workouts.sql` | The table for workouts athletes add themselves. Run once, after `schema.sql` |
+| `supabase/remove-videos.sql` | Lets the coach remove watched videos. Run once, after `schema.sql` |
 | `supabase/login-email.html` | Wording of the login code email |
 | `tests/security-test.ps1` | Proves athletes can't see each other's data |
 
@@ -21,7 +23,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 
 ### 1. Supabase project
 1. Create a project at supabase.com. Region: **West Europe (London)**. Save the database password in your password manager.
-2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql`.
+2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql` and `supabase/remove-videos.sql`.
 3. **Authentication > Sign In / Providers**: turn **off** "Allow new users to sign up". Under Email, set the code length to **6**.
 4. **Settings > API Keys**: copy the project address and the **publishable** key into `config.js`.
 
@@ -60,4 +62,4 @@ In the email templates, open **Magic link or OTP**. Subject: `Your REPutation lo
 A new block is a new `add_plan` with a new start date. The app switches to it on that day, and older blocks stay in a "Training block" menu. Running `add_plan` again with the **same** start date replaces that plan and keeps its logs, so don't reorder exercises in sessions they've already logged.
 
 ## Deleting an athlete
-Coach view > open the athlete > scroll to the bottom > type their name > **Delete everything**. This removes their login, plan, logs and videos for good.
+Dashboard > open the athlete > **See what they see** > scroll to the bottom > type their name > **Delete everything**. This removes their login, plan, logs and videos for good. Copies you've saved to your computer aren't touched, so delete those yourself.

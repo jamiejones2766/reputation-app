@@ -178,6 +178,14 @@ body:not(.can-upload) .up,.read-only .save{display:none}
 .clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px}
 .clips video,.clips img{width:100%;max-height:260px;border-radius:10px;background:#000}
 
+.st .vids{font-weight:600;white-space:nowrap;color:var(--ink)}
+.vids .ic{width:16px;height:16px;margin-right:4px;vertical-align:-3px}
+.st .vids:not(:empty){margin-left:4px}
+.clips .gone{grid-column:1/-1;margin:0}
+.ctools .btn2{width:100%;margin-top:6px;padding:8px}
+.ctools .bin{border-color:var(--bad);color:var(--bad)}
+.ctools .msg{margin-top:6px;overflow-wrap:anywhere}
+
 /* ---------- Calendar ---------- */
 .chead{display:flex;align-items:center;gap:8px;min-height:44px}
 .chead h2{flex:1}
@@ -271,10 +279,6 @@ th:first-child{width:44%}
 a{color:var(--yellow)}
 #screen-loading .narrow{display:grid;justify-items:start;gap:16px}
 #loadspin{display:block;width:30px;height:30px;color:var(--yellow)}
-#athletes{display:grid;gap:8px;margin-top:18px}
-.person{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:14px 16px;background:var(--panel);border:0;border-radius:14px;text-align:left}
-.person .st span{display:block}
-.person .nums{color:var(--ink)}
 #coachbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:18px;font-size:15px;color:var(--soft)}
 #blockpick{display:inline-flex;align-items:center;gap:10px;margin-top:12px;font-weight:600}
 select{min-height:44px;padding:8px 12px;background:var(--panel2);color:var(--ink);border:1px solid var(--edge);border-radius:10px;font:inherit;font-size:16px}

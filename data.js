@@ -120,6 +120,22 @@ const Data = (() => {
     return check(await client.storage.from(BUCKET).createSignedUrl(path, 3600)).signedUrl;
   }
 
+  // A link that downloads the video under a readable name, for the next minute
+  async function saveLink(path, name) {
+    return check(await client.storage.from(BUCKET).createSignedUrl(path, 60, { download: name })).signedUrl;
+  }
+
+  // Coach only: deletes one video, then marks it as removed in the log. Safe to repeat if the second step fails.
+  async function removeClip(athleteId, planId, sid, path) {
+    const gone = check(await client.storage.from(BUCKET).remove([path]));
+    try {
+      return check(await client.rpc("mark_clip_removed", { target_athlete: athleteId, target_plan: planId, target_sid: sid, target_clip: path }).abortSignal(limit()));
+    } catch (e) {
+      e.fileGone = gone.length > 0;
+      throw e;
+    }
+  }
+
   /* ---------- Coach only: delete an athlete and everything they've stored ---------- */
 
   async function deleteAthlete(id) {
@@ -135,5 +151,5 @@ const Data = (() => {
     check(await client.rpc("delete_athlete", { target: id }));
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, upload, clipUrl, deleteAthlete };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, upload, clipUrl, saveLink, removeClip, deleteAthlete };
 })();

@@ -24,6 +24,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="coach.css">
 </head>
 <body>
 
@@ -89,17 +90,18 @@
 <p><button type="button" class="link" id="later">Not now, just show my plan</button></p>
 </div></div>
 
-<div class="screen" id="screen-coach" hidden><div class="in">
+<div class="screen" id="screen-coach" hidden><div class="dash">
+<div class="cobar">
 <img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
-<h1>Your athletes</h1>
-<p class="msg" id="coachlist-msg" role="status"></p>
 <div id="athletes"></div>
-<p><button type="button" class="link" data-logout>Log out</button></p>
+<div class="cofoot"><span id="co-when"></span><button type="button" class="link" id="co-refresh">Refresh</button><button type="button" class="link" data-logout>Log out</button></div>
+</div>
+<div><p class="msg" id="coachlist-msg" role="status"></p><div id="co-main"></div></div>
 </div></div>
 
 <div id="screen-app" hidden>
 <header><div class="in">
-<div id="coachbar" hidden><button type="button" id="back" class="btn2">All athletes</button><span id="coachmsg"></span></div>
+<div id="coachbar" hidden><button type="button" id="back" class="btn2">Back to dashboard</button><span id="coachmsg"></span></div>
 <img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
 <h1 id="who"></h1>
 <label id="blockpick" hidden>Training block <select id="blocks"></select></label>
@@ -212,6 +214,7 @@
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js" integrity="sha384-UlHjK3F7TCQCEUpnoa1ohMbP2oaWB3Aypv4gMo511vaZ86uUZ0Zv7UzZ0J1zRUT1" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 <script src="data.js"></script>
+<script src="coach.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

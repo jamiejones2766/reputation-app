@@ -60,6 +60,9 @@ let notice={};                          // last save message per session: {ok,te
 
 const KIND={coach:"With JJ",strength:"Strength",run:"Run",class:"Class"};
 const isLogged=s=>!!(logs[s.id]&&logs[s.id].savedAt);
+const clipsOf=s=>{const L=logs[s.id];return (L&&Array.isArray(L.clips)?L.clips:[]).filter(c=>c&&typeof c.id==="string")};
+// "1 video", "2 videos" or "1 photo", leaving out any JJ has removed
+const clipCount=s=>{const c=clipsOf(s).filter(c=>!c.removed),pics=c.filter(x=>/^image\//.test(x.type||"")).length,word=!pics?"video":pics===c.length?"photo":"clip";return c.length?c.length+" "+word+(c.length>1?"s":""):""};
 const canLog=()=>me&&athlete&&me.id===athlete.id&&!!me.consent_at;
 const month=dt=>dt.toLocaleDateString("en-GB",{month:"short"});
 const dayName=dt=>DN[(dt.getDay()+6)%7]+" "+dt.getDate()+" "+month(dt);
@@ -150,7 +153,7 @@ function sessHTML(s){
   const blocks=s.blocks.map(b=>{const h=blockHTML(b,s,n);if(["sets","station"].includes(b.t))n+=b.items.length;return h}).join("");
   return `<details class="s ${s.k}" id="${s.id}"><summary>
     <span class="tile">${icon(s.k)}</span>
-    <span class="st"><b>${esc(s.title)}</b><span>${KIND[s.k]}${s.when?" · "+esc(s.when):""}</span> <span class="done">${icon("check")}Logged</span><span class="unsaved">Not saved yet</span></span>
+    <span class="st"><b>${esc(s.title)}</b><span>${KIND[s.k]}${s.when?" · "+esc(s.when):""}</span> <span class="done">${icon("check")}Logged</span><span class="unsaved">Not saved yet</span><span class="vids" id="${s.id}-vids"></span></span>
     ${runDist(s)?`<span class="dist">${esc(runDist(s))}</span>`:""}${icon("chev","chev")}</summary>
   <div class="body">${blocks}${logHTML(s)}</div></details>`;
 }
@@ -183,7 +186,8 @@ function renderMarks(){
     return `<button data-day="${d}" class="${now?"now":""}" aria-label="${esc(dayName(dt)+(now?", today":"")+": "+what)}"><span class="d">${DN[d]}</span><b>${dt.getDate()}</b><span class="kinds">${ss.map(s=>isLogged(s)?icon("check","on"):icon(s.k)).join("")}</span></button>`}).join("");
   const all=count(cur);
   $("wcount").textContent=all.filter(isLogged).length+" of "+all.length+" sessions logged";
-  all.forEach(s=>{const e=$(s.id);if(e)e.classList.toggle("logged",isLogged(s))});
+  all.forEach(s=>{const e=$(s.id);if(!e)return;e.classList.toggle("logged",isLogged(s));
+    const v=$(s.id+"-vids"),t=clipCount(s);if(v.textContent!==t)v.innerHTML=t?icon("video")+t:""});
   renderHero();calendar();renderOwn();
 }
 
@@ -316,24 +320,55 @@ function fill(s){
   if(s.k==="strength")logItems(s).forEach((x,i)=>{
     const p=ALL.filter(o=>o.title===s.title&&o.w<s.w&&logs[o.id]&&logs[o.id].weights&&logs[o.id].weights[i]).pop();
     $(s.id+"-p"+i).textContent=p?"Week "+(p.w+1)+": "+withKg(String(logs[p.id].weights[i])):""});
-  const box=$(s.id+"-clips"),clips=(L&&Array.isArray(L.clips)?L.clips:[]).filter(c=>c&&typeof c.id==="string");
-  const key=clips.map(c=>c.id).join();
+  const box=$(s.id+"-clips"),clips=clipsOf(s);
+  const key=clips.map(c=>c.id+(c.removed?"-":"")).join();
   if(box&&box.dataset.key!==key){           // only rebuild when clips change, so a playing video isn't cut off
     box.dataset.key=key;box.replaceChildren();
-    clips.forEach(c=>box.append(clipEl(c)))}
+    clips.forEach(c=>box.append(clipEl(c,s)))}
   showSaveState(s);
 }
 
 // One video or photo. The private link is fetched when the clip is drawn, and once more if it has expired.
-function clipEl(c){
+function clipEl(c,s){
+  if(c.removed)return el("p","msg gone",(canLog()?"JJ has watched this ":"You removed this ")+(/^image\//.test(c.type||"")?"photo":"video")+(canLog()?" and removed it to save space.":" on "+dayName(new Date(c.removed))+"."));
   const isImg=/^image\//.test(c.type||""),e=document.createElement(isImg?"img":"video"),wrap=document.createElement("div");
   let tries=0;
   const load=()=>Data.clipUrl(c.id).then(u=>{e.src=isImg?u:u+"#t=0.1"},()=>fail("Couldn't load this clip. Reopen the app to try again."));
   const fail=t=>{const p=document.createElement("p");p.className="msg";p.textContent=t;wrap.replaceChildren(p)};
   e.onerror=()=>{if(!e.getAttribute("src"))return;if(tries++)fail("This clip won't play in this browser. Try it on a phone.");else load()};
   if(isImg)e.alt=String(c.name||"Form photo");else{e.controls=true;e.playsInline=true;e.preload="metadata"}
-  wrap.append(e);load();return wrap;
+  wrap.append(e);load();
+  if(me.role!=="coach")return wrap;
+  const all=document.createElement("div");all.append(wrap,clipTools(c,s));return all;
 }
+
+// Coach only: save a copy of a clip, or remove it from the app to free up space
+function clipTools(c,s){
+  const who=athlete,p=plan,box=el("div","ctools"),keep=el("button","btn2","Save a copy"),bin=el("button","btn2 bin","Remove from app"),msg=el("p","msg");
+  keep.type=bin.type="button";msg.setAttribute("role","status");box.append(keep,bin,msg);
+  const day=isoDay(dateOf(s.w,DN.findIndex(d=>s.id.includes("-"+d.toLowerCase()+"-"))));
+  const ext=(/\.[a-z0-9]{1,5}$/i.exec(c.id)||[""])[0],n=clipsOf(s).findIndex(x=>x.id===c.id)+1;
+  const name=(who.name+" "+day+" "+s.title+" "+n).replace(/[^\p{L}\p{N} -]+/gu," ").replace(/\s+/g," ").trim()+ext;
+  keep.addEventListener("click",async()=>{
+    keep.disabled=true;msg.textContent="Getting it…";
+    try{const a=document.createElement("a");a.href=await Data.saveLink(c.id,name);a.click();msg.textContent="Check your Downloads folder for \""+name+"\"."}
+    catch(e){msg.textContent="Couldn't download it. Check your connection and try again."}
+    keep.disabled=false;
+  });
+  bin.addEventListener("click",async()=>{
+    if(!bin.dataset.sure){bin.dataset.sure=1;bin.textContent="Tap again to remove it for good";msg.textContent="It can't be undone. Save a copy first if you want to keep it.";return}
+    bin.disabled=keep.disabled=true;msg.textContent="Removing…";
+    try{
+      const clips=await Data.removeClip(who.id,p.id,s.id,c.id);
+      if(athlete===who&&plan===p){logs[s.id]={...logs[s.id],clips};if($("screen-coach").hidden)refresh();else drawCoach()}
+    }catch(e){
+      delete bin.dataset.sure;bin.textContent="Remove from app";bin.disabled=keep.disabled=false;
+      msg.textContent=e.fileGone?"The video is gone, but the log wasn't updated. Tap Remove again to finish.":"It hasn't been removed. Check your connection and try again.";
+    }
+  });
+  return box;
+}
+
 
 function paintPick(fid){
   const v=$(fid).value;
@@ -631,24 +666,9 @@ $("consentnow").addEventListener("click",()=>show("consent"));
 
 /* ==================== COACH VIEW ==================== */
 
-async function openCoach(){
-  loadingText("Loading…");
-  athlete=plan=null;document.title="REPutation training";sessionStorage.removeItem("rep-view");
-  const people=await Data.athletes();
-  $("athletes").replaceChildren(...people.map(p=>{
-    const b=el("button","person"),t=el("span","st");b.type="button";
-    t.append(el("b","",p.name));
-    const L=p.last;
-    t.append(el("span","",!p.consent_at?"Hasn't agreed to the privacy notice yet":!L?"Nothing logged yet"
-      :L.title+", "+dayName(new Date(L.saved_at))));
-    if(L)t.append(el("span","nums","Effort "+(L.effort??"–")+" · Niggles "+(L.niggle??"–")));
-    b.append(t);b.insertAdjacentHTML("beforeend",icon("go"));
-    b.addEventListener("click",()=>openAthlete(p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open "+p.name+". Try again."}));
-    return b}));
-  $("coachlist-msg").textContent=people.length?"":"No athletes yet.";
-  show("coach");
-}
-$("back").addEventListener("click",()=>openCoach().catch(boot));
+// The dashboard itself is in coach.js
+$("back").addEventListener("click",()=>openCoach(athlete.id).catch(boot));
+$("co-refresh").addEventListener("click",()=>openCoach(coAt).catch(boot));
 $("blocks").addEventListener("change",()=>openPlan(plans.find(p=>p.id===$("blocks").value)).catch(()=>loadingText("Can't connect. Check your signal and try again.",true)));
 
 $("delname").addEventListener("input",()=>{$("delgo").disabled=$("delname").value.trim()!==athlete.name});

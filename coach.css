@@ -1,0 +1,108 @@
+/* The coach dashboard. Only the coach sees it. Colours come from styles.css */
+
+#screen-coach{padding:0}
+.dash{display:grid;gap:20px;padding:max(20px,env(safe-area-inset-top,0px)) 16px 40px}
+.cobar .logo{margin-bottom:14px}
+#athletes{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.coperson{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 14px;background:var(--panel);border:0;border-radius:10px;font-weight:600;text-align:left}
+.coperson[aria-current]{background:var(--yellow);color:#111}
+.count{min-width:26px;padding:1px 7px;border-radius:13px;background:var(--panel2);color:var(--ink);font-size:14px;text-align:center}
+[aria-current] .count{background:#111}
+.cofoot{display:flex;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:15px}
+#co-when{flex-basis:100%;color:var(--soft);font-size:14px}
+#co-main{display:grid;gap:20px;align-content:start}
+#co-main h1{font-size:40px}
+#co-main h2{font-size:24px}
+#co-main h3{margin:20px 0 6px;font-size:19px}
+.copanel{padding:18px 16px;background:var(--panel);border-radius:16px}
+.cohead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.cohead .link{margin:0}
+.flag{color:var(--bad);font-weight:600}
+.vids{white-space:nowrap}
+.vids .ic{width:17px;height:17px;margin-right:5px;vertical-align:-3px}
+.said{white-space:pre-line;overflow-wrap:anywhere}
+
+/* To look at */
+.coitem{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.colist{margin-top:10px}
+.coopen{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:4px;background:none;border:0;border-radius:10px;text-align:left}
+.coopen .tile{grid-row:span 3}
+.what b,.corow .who b{display:block;font-family:var(--head);font-size:19px;font-weight:600;line-height:1.25}
+.what span{font-size:15px;color:var(--soft)}
+.facts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:15px}
+.coopen .said{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;color:var(--soft)}
+.coopen .said:empty{display:none}
+
+/* This week */
+.coteam{margin-top:10px}
+.corow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;align-items:center;width:100%;padding:14px 4px;background:none;border:0;border-top:1px solid var(--line);text-align:left}
+.corow .sub{font-size:15px}
+.corow>.sub,.dots{grid-column:1/-1}
+.corow .dots{order:1}
+.corow>.sub{order:2}
+.tally{text-align:right}
+.tally b{display:block;font-family:var(--head);font-size:22px;font-weight:600;line-height:1.2}
+.dots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dot{display:flex;flex-direction:column;align-items:center;gap:4px}
+.dot small{font-size:13px;color:var(--soft)}
+.dot i{display:block}
+.dot .tile{width:32px;height:32px;border-radius:9px}
+.dot .tile .ic{width:20px;height:20px}
+.dot .quiet{background:none;color:#8a8a8a}
+.late .tile{background:none;border:2px dashed var(--bad);color:var(--bad)}
+.coopen:hover,.corow:hover,.cocard:hover{background:var(--panel2)}
+
+/* One athlete */
+.coweeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.coweeks button{padding:10px 14px;background:var(--panel);border:0;border-radius:12px;text-align:left}
+.coweeks b{display:block;font-family:var(--head);font-size:19px;font-weight:600}
+.coweeks span{display:block;font-size:14px;color:var(--soft)}
+.coweeks [aria-pressed=true]{background:#fff;color:#111}
+.coweeks [aria-pressed=true] span{color:#333}
+.coboard{display:grid;gap:14px 8px}
+.coday .dn{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:18px}
+.coday.now .dn{color:var(--yellow)}
+.cocard{display:block;width:100%;margin-bottom:8px;padding:12px;background:var(--panel);border:2px solid transparent;border-radius:12px;text-align:left}
+.cocard[aria-pressed=true]{border-color:var(--yellow)}
+.cocard .tile{width:32px;height:32px;margin-bottom:8px;border-radius:9px}
+.cocard .tile .ic{width:20px;height:20px}
+.cocard b{display:block;font-weight:600;line-height:1.3;overflow-wrap:break-word}
+.cocard .state{display:block;margin-top:4px;font-size:14px;color:var(--soft)}
+.cocard .state.ok{color:var(--ok);font-weight:600}
+.cocard .state.vids{color:var(--ink)}
+.corest{display:flex;align-items:center;gap:8px;padding:12px;border:1px dashed var(--line);border-radius:12px;color:var(--soft);font-size:15px}
+.corest .ic{width:20px;height:20px}
+.codone{float:right;margin-left:16px}
+.cosplit,.costack{display:grid;gap:20px;align-content:start}
+.costats{display:flex;flex-wrap:wrap;gap:10px 36px;margin-top:14px}
+.costats span{display:block;font-size:14px;color:var(--soft)}
+.costats b{font-family:var(--head);font-size:34px;font-weight:600;line-height:1.15}
+#co-detail .clips{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+#co-detail .clips video,#co-detail .clips img{max-height:420px}
+.coscroll{overflow-x:auto}
+#co-main table{table-layout:auto}
+#co-main thead th{border:0;color:var(--soft);font-size:14px;font-weight:500}
+#co-main tbody th{width:auto;padding-block:11px;border-top:1px solid var(--line);color:var(--ink);font-size:16px;font-weight:500}
+#co-main .none{color:#8a8a8a}
+
+@media(min-width:900px){
+  .dash{grid-template-columns:230px minmax(0,1fr);gap:32px;max-width:1500px;margin:auto;padding:28px 32px 60px}
+  .cobar{position:sticky;top:28px;align-self:start}
+  .cobar .logo{width:200px;margin-bottom:24px}
+  #athletes{display:grid;gap:4px}
+  .coperson:not([aria-current]){background:none}
+  .coperson:not([aria-current]):hover{background:var(--panel)}
+  .cofoot{margin-top:24px}
+  .copanel{padding:22px 24px}
+  .coopen{grid-template-columns:auto minmax(200px,1.1fr) minmax(170px,.8fr) minmax(0,1.6fr)}
+  .coopen .tile{grid-row:auto}
+  .coopen .said:empty{display:block}
+  .coboard{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
+@media(min-width:1200px){
+  .corow{grid-template-columns:130px 340px 90px minmax(0,1fr)}
+  .corow>.sub,.dots{grid-column:auto}
+  .corow .dots,.corow>.sub{order:0}
+  .tally{text-align:left}
+  .cosplit{grid-template-columns:minmax(0,1fr) 320px}
+}
