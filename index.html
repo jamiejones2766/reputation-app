@@ -38,6 +38,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
   <symbol id="i-go" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
   <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V6M16 2.8V6"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5C5 15.8 2.8 12.5 2.8 9a4.7 4.7 0 0 1 9.2-1.5A4.7 4.7 0 0 1 21.2 9c0 3.5-2.2 6.8-9.2 11.5z"/><path d="M6.5 11.5H10l1.5-2.5 2 4.5 1.2-2h2.8"/></symbol>
   <symbol id="i-prog" viewBox="0 0 24 24"><path d="M4 20v-6M10 20V9M16 20v-8M22 20V4"/></symbol>
@@ -101,7 +102,8 @@
 <h1 id="who"></h1>
 <label id="blockpick" hidden>Training block <select id="blocks"></select></label>
 <nav role="tablist" aria-label="Sections">
-<button role="tab" id="t-plan" aria-controls="v-plan" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-plan"/></svg>Plan</button>
+<button role="tab" id="t-plan" aria-controls="v-plan" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Plan</button>
+<button role="tab" id="t-cal" aria-controls="v-cal" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-plan"/></svg>Calendar</button>
 <button role="tab" id="t-ready" aria-controls="v-ready" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>Readiness</button>
 <button role="tab" id="t-prog" aria-controls="v-prog" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-prog"/></svg>Progress</button>
 </nav>
@@ -120,6 +122,14 @@
 </div>
 <div id="strip"></div>
 <div id="days"></div>
+</section>
+
+<section class="in tab" id="v-cal">
+<div class="chead"><h2 id="c-month"></h2><button type="button" class="btn2" id="c-prev" aria-label="Previous month"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button><button type="button" class="btn2" id="c-next" aria-label="Next month"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></div>
+<p id="c-count"></p>
+<div id="c-grid"></div>
+<p class="ckey"><span class="coach"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-coach"/></svg></span>With JJ</span><span class="strength"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-strength"/></svg></span>Strength</span><span class="run"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-run"/></svg></span>Run</span><span class="class"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-class"/></svg></span>Class</span><span class="on"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>Logged</span></p>
+<p class="sub">Tap a day to open it in your plan.</p>
 </section>
 
 <section class="in tab" id="v-ready">

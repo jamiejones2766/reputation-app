@@ -46,7 +46,7 @@ function usePlan(p){
   W=structuredClone(p.data);
   W.forEach((wk,w)=>wk.d.forEach((ss,d)=>ss.forEach((s,i)=>{s.id=sid(w,d,i);s.w=w})));
   ALL=W.flatMap(wk=>wk.d.flat()).filter(s=>s.k!=="rest");
-  cur=weekOf(today);
+  cur=weekOf(today);calAt=null;
 }
 
 /* ==================== STATE ==================== */
@@ -62,7 +62,15 @@ const canLog=()=>me&&athlete&&me.id===athlete.id&&!!me.consent_at;
 const month=dt=>dt.toLocaleDateString("en-GB",{month:"short"});
 const dayName=dt=>DN[(dt.getDay()+6)%7]+" "+dt.getDate()+" "+month(dt);
 const weekDates=w=>{const a=dateOf(w,0),b=dateOf(w,6);return a.getDate()+(month(a)===month(b)?"":" "+month(a))+" to "+b.getDate()+" "+month(b)};
-const withKg=v=>/^\d+(\.\d+)?$/.test(v)?v+" kg":v;
+const withKg=v=>/^[\d. \/–]*\d$|^\d[\d. \/–]*–$/.test(v)?v+" kg":v;
+/* Weights per set. Every lift still saves one piece of text: "20" when all sets match, or "20 / 22.5 / 25".
+   A set left empty saves as a dash. */
+const setCount=x=>{const m=/^(\d+) x /.exec(x.s||"");return x.ph==="kg used"&&m&&+m[1]>1&&+m[1]<9?+m[1]:0};
+const joinSets=a=>{const v=a.map(t=>t.replace(/\s*\/\s*/g," ").trim());return !v.some(Boolean)?"":v.every(t=>t===v[0])?v[0]:v.map(t=>t||"–").join(" / ")};
+const splitSets=(v,n)=>{const p=v.split("/").map(t=>t.trim());if(p.length===1)return Array(n).fill(p[0]);
+  return Array.from({length:n},(_,k)=>k===n-1?p.slice(k).join(" "):p[k]||"").map(t=>t==="–"?"":t)};
+// The heaviest set as a number, or NaN if anything isn't a plain weight
+const topSet=v=>{const p=v.split("/").map(t=>t.trim()).filter(t=>t!=="–");return p.every(t=>/^\d+(\.\d+)?\s*(kg)?$/i.test(t))?Math.max(...p.map(parseFloat)):NaN};
 const runDist=s=>{const b=(s.blocks||[]).find(x=>x.t==="run");return b?b.dist:""};
 
 /* ==================== SESSION CARDS ==================== */
@@ -78,12 +86,28 @@ function vidURL(x,s){
 
 // One exercise with its log box. i is its position in the session, which is how weights are stored.
 function exHTML(x,s,i){
-  const fid=s.id+"-w"+i,url=vidURL(x,s);
-  const name=url?`<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(x.n)}: watch on YouTube">${icon("play")}<span>${esc(x.n)}</span></a>`:`<label for="${fid}">${esc(x.n)}</label>`;
-  return `<div class="ex${x.ph==="notes"?" wide":""}">
+  const fid=s.id+"-w"+i,url=vidURL(x,s),n=setCount(x);
+  const name=url?`<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(x.n)}: watch on YouTube">${icon("play")}<span>${esc(x.n)}</span></a>`:n?`<b class="nm">${esc(x.n)}</b>`:`<label for="${fid}">${esc(x.n)}</label>`;
+  return `<div class="ex${n||x.ph==="notes"?" wide":""}">
     <div>${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
-    <input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">
+    ${n?setsHTML(x,fid,n):`<input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">`}
   </div>`;
+}
+
+// One box per set. The hidden input holds them joined together, which is what gets saved.
+function setsHTML(x,fid,n){
+  return `<div class="sets">${Array.from({length:n},(_,k)=>`<label><span>Set ${k+1}</span><input data-set="${fid}" aria-label="${esc(x.n)}, set ${k+1}, kg" placeholder="kg" maxlength="12" autocomplete="off"></label>`).join("")}</div>
+    <button type="button" class="link same" data-same="${fid}" hidden>Same weight for every set</button><input type="hidden" id="${fid}">`;
+}
+const setBoxes=fid=>[...document.querySelectorAll(`[data-set="${fid}"]`)];
+// Offer to copy set 1 across while the other sets are empty
+function paintSame(fid){
+  const b=setBoxes(fid);if(!b.length)return;
+  document.querySelector(`[data-same="${fid}"]`).hidden=!canLog()||!b[0].value.trim()||b.slice(1).some(e=>e.value.trim());
+}
+function paintSets(fid){
+  const b=setBoxes(fid);if(!b.length||b.includes(document.activeElement))return;
+  splitSets($(fid).value,b.length).forEach((v,k)=>{b[k].value=v});paintSame(fid);
 }
 
 function blockHTML(b,s,first){
@@ -158,7 +182,7 @@ function renderMarks(){
   const all=count(cur);
   $("wcount").textContent=all.filter(isLogged).length+" of "+all.length+" sessions logged";
   all.forEach(s=>{const e=$(s.id);if(e)e.classList.toggle("logged",isLogged(s))});
-  renderHero();
+  renderHero();calendar();
 }
 
 function renderWeek(){
@@ -175,6 +199,30 @@ function refresh(){
   W[cur].d.flat().forEach(s=>{if(s.k!=="rest")fill(s)});
 }
 
+/* ==================== CALENDAR TAB ==================== */
+
+let calAt=null;                           // first day of the month on screen
+function calendar(){
+  const last=dateOf(W.length-1,6),first=d=>new Date(d.getFullYear(),d.getMonth(),1);
+  const from=first(START),to=first(last);
+  if(!calAt)calAt=first(today);
+  if(calAt<from)calAt=from;if(calAt>to)calAt=to;
+  const y=calAt.getFullYear(),m=calAt.getMonth(),days=new Date(y,m+1,0).getDate(),lead=(calAt.getDay()+6)%7;
+  $("c-month").textContent=calAt.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  $("c-prev").disabled=calAt<=from;$("c-next").disabled=calAt>=to;$("c-prev").hidden=$("c-next").hidden=+from===+to;
+  let all=0,done=0,html=DN.map(d=>`<span class="dh" aria-hidden="true">${d}</span>`).join("")+"<span></span>".repeat(lead);
+  for(let n=1;n<=days;n++){
+    const dt=new Date(y,m,n),k=Math.round((dt-START)/864e5),now=+dt===+today?" now":"";
+    if(k<0||k>=W.length*7){html+=`<span class="cd off${now}"><b>${n}</b></span>`;continue}
+    const ss=W[Math.floor(k/7)].d[k%7],real=ss.filter(s=>s.k!=="rest");
+    all+=real.length;done+=real.filter(isLogged).length;
+    const what=ss.map(s=>s.k==="rest"?"rest":s.title+(isLogged(s)?", logged":"")).join(", ");
+    html+=`<button type="button" class="cd${now}" data-cal="${k}" aria-label="${esc(dayName(dt)+(now?", today":"")+": "+what)}"><b>${n}</b>${ss.map(s=>s.k==="rest"?`<i class="none">${icon("rest")}</i>`:`<i class="${s.k}${isLogged(s)?" on":""}"><span class="tile">${icon(isLogged(s)?"check":s.k)}</span></i>`).join("")}</button>`;
+  }
+  $("c-grid").innerHTML=html;
+  $("c-count").textContent=done+" of "+all+" sessions logged";
+}
+
 /* ==================== LOG FORM ==================== */
 
 function fieldIds(s){const ids=logItems(s).map((x,i)=>s.id+"-w"+i);if(hasScore(s))ids.push(s.id+"-score");return ids.concat([s.id+"-effort",s.id+"-niggle",s.id+"-notes"])}
@@ -184,7 +232,7 @@ function fill(s){
   fieldIds(s).forEach(fid=>{const e=$(fid);if(!e||e===document.activeElement)return;
     if(fid in drafts)e.value=drafts[fid];
     else if(L){const k=fid.slice(s.id.length+1);const v=k[0]==="w"&&/^w\d+$/.test(k)?(L.weights||{})[k.slice(1)]:L[k];e.value=v==null?"":String(v)}
-    paintPick(fid)});
+    paintPick(fid);paintSets(fid)});
   // Strength: show what she lifted last time on the same session
   if(s.k==="strength")logItems(s).forEach((x,i)=>{
     const p=ALL.filter(o=>o.title===s.title&&o.w<s.w&&logs[o.id]&&logs[o.id].weights&&logs[o.id].weights[i]).pop();
@@ -247,7 +295,7 @@ const problem=(e,other)=>({
 
 async function save(id){
   const s=ALL.find(x=>x.id===id);if(!s||busy[id]||!canLog())return;
-  const weights={};logItems(s).forEach((x,i)=>{const v=$(id+"-w"+i).value.trim().slice(0,60);if(v)weights[i]=v});
+  const weights={};logItems(s).forEach((x,i)=>{const v=$(id+"-w"+i).value.trim().slice(0,150);if(v)weights[i]=v});
   const num=e=>e.value===""?null:Number(e.value);
   const doc={sid:id,week:s.w+1,title:s.title,weights,effort:num($(id+"-effort")),niggle:num($(id+"-niggle")),notes:$(id+"-notes").value.trim().slice(0,2000),savedAt:Date.now()};
   if(hasScore(s))doc.score=$(id+"-score").value.trim().slice(0,40);
@@ -309,17 +357,18 @@ function progress(){
   $("p-lnone").style.display=names.length?"none":"block";
   $("p-lifts").replaceChildren(...names.map(n=>{
     const list=lifts[n],last=list[list.length-1],row=el("div","lift");
-    const nums=list.map(o=>/^\d+(\.\d+)?\s*(kg)?$/i.test(o.v)?parseFloat(o.v):NaN),max=Math.max(...nums);
+    const nums=list.map(o=>topSet(o.v)),max=Math.max(...nums);
     const bars=el("span","bars");bars.setAttribute("aria-hidden","true");
     if(max>0)for(let w=0;w<W.length;w++){const k=list.findIndex(o=>o.w===w),b=el("i",k<0?"":list[k]===last?"last":"on");b.style.height=(k<0?0:nums[k]/max*100)+"%";bars.append(b)}
-    const v=el("span","v",withKg(last.v));v.append(el("small","","Week "+(last.w+1)));
+    const top=nums[nums.length-1],many=last.v.includes("/")&&top>=0;
+    const v=el("span","v",many?top+" kg":withKg(last.v));if(many)v.append(el("small","",last.v));v.append(el("small","","Week "+(last.w+1)));
     row.append(el("span","n",n),bars,v);return row}));
 }
 
 /* ==================== TABS, TAPS AND RELOADS ==================== */
 
 function tab(name){
-  [["plan","t-plan","v-plan"],["ready","t-ready","v-ready"],["prog","t-prog","v-prog"]].forEach(([n,t,v])=>{$(t).setAttribute("aria-selected",n===name);$(v).style.display=n===name?"block":"none"});
+  [["plan","t-plan","v-plan"],["cal","t-cal","v-cal"],["ready","t-ready","v-ready"],["prog","t-prog","v-prog"]].forEach(([n,t,v])=>{$(t).setAttribute("aria-selected",n===name);$(v).style.display=n===name?"block":"none"});
   if(name==="prog")progress();snap();
 }
 // Survives a refresh: the week and tab for this visit, and anything typed but not saved until it's saved
@@ -342,15 +391,25 @@ document.addEventListener("click",e=>{
   const hit=a=>e.target.closest("["+a+"]");
   const w=hit("data-w");if(w){cur=+w.dataset.w;renderWeek();snap();document.querySelector(`[data-w="${cur}"]`).focus({preventScroll:true});return}
   const dy=hit("data-day");if(dy){glide($("day-"+dy.dataset.day));return}
+  const cd=hit("data-cal");if(cd){          // open that day in the plan
+    const k=+cd.dataset.cal,w=Math.floor(k/7);if(cur!==w){cur=w;renderWeek()}
+    tab("plan");const d=$("day-"+k%7);glide(d);const f=d.querySelector("summary");if(f)f.focus({preventScroll:true});return}
+  if(hit("id=c-prev")||hit("id=c-next")){calAt=new Date(calAt.getFullYear(),calAt.getMonth()+(hit("id=c-next")?1:-1),1);calendar();return}
+  const sm=hit("data-same");if(sm){
+    const b=setBoxes(sm.dataset.same);b.forEach(x=>{x.value=b[0].value});
+    b[0].dispatchEvent(new Event("input",{bubbles:true}));return}
   const go=hit("data-go");if(go){openSession(go.dataset.go);return}
   const pk=hit("data-pick");if(pk){         // tap again to clear
     const i=$(pk.dataset.pick);i.value=i.value===pk.dataset.v?"":pk.dataset.v;paintPick(i.id);
     i.dispatchEvent(new Event("input",{bubbles:true}));return}
   const sv=hit("data-save");if(sv){save(sv.dataset.save);return}
   const tm=hit("data-timer");if(tm){timer(tm);return}
-  const tb=e.target.closest("nav button");if(tb){tab({"t-plan":"plan","t-ready":"ready","t-prog":"prog"}[tb.id]);scrollTo(0,0)}
+  const tb=e.target.closest("nav button");if(tb){tab({"t-plan":"plan","t-cal":"cal","t-ready":"ready","t-prog":"prog"}[tb.id]);scrollTo(0,0)}
 });
 document.addEventListener("input",e=>{
+  if(e.target.dataset.set){                 // a set box: update the joined value, which then counts as typed
+    const fid=e.target.dataset.set;$(fid).value=joinSets(setBoxes(fid).map(b=>b.value));paintSame(fid);
+    $(fid).dispatchEvent(new Event("input",{bubbles:true}));return}
   if(!e.target.id||!/^w\d+-/.test(e.target.id))return;
   drafts[e.target.id]=e.target.value;keepDrafts();
   const s=ALL.find(x=>e.target.id.startsWith(x.id+"-"));
@@ -427,7 +486,7 @@ async function openPlan(p,seen={}){
   $("blocks").replaceChildren(...plans.map(x=>{const o=el("option","",x.block);o.value=x.id;o.selected=x.id===p.id;return o}));
   await loadLogs0();
   show("app");
-  tab(seen.plan===p.id&&seen.tab==="t-prog"?"prog":seen.plan===p.id&&seen.tab==="t-ready"?"ready":"plan");
+  tab(seen.plan===p.id&&{"t-prog":"prog","t-ready":"ready","t-cal":"cal"}[seen.tab]||"plan");
 }
 // First load: draw the week, then put her logs on it
 async function loadLogs0(){logs=await Data.logs(athlete.id,plan.id);checkedAt=Date.now();renderWeek()}
