@@ -16,6 +16,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `supabase/schema.sql` | Tables and security rules. Run once |
 | `supabase/own-workouts.sql` | The table for workouts athletes add themselves. Run once, after `schema.sql` |
 | `supabase/remove-videos.sql` | Lets the coach remove watched videos. Run once, after `schema.sql` |
+| `supabase/garmin-consent.sql` | Records whether an athlete agrees to their Garmin data being used. Run once, after `schema.sql` |
 | `supabase/login-email.html` | Wording of the login code email |
 | `tests/security-test.ps1` | Proves athletes can't see each other's data |
 
@@ -23,7 +24,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 
 ### 1. Supabase project
 1. Create a project at supabase.com. Region: **West Europe (London)**. Save the database password in your password manager.
-2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql` and `supabase/remove-videos.sql`.
+2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql`, `supabase/remove-videos.sql` and `supabase/garmin-consent.sql`.
 3. **Authentication > Sign In / Providers**: turn **off** "Allow new users to sign up". Under Email, set the code length to **6**.
 4. **Settings > API Keys**: copy the project address and the **publishable** key into `config.js`.
 

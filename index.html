@@ -85,6 +85,7 @@
 <p>What you log includes health information: effort, niggles, your notes and any form videos. Only you and JJ can see it. You can change your mind at any time and ask JJ to delete it.</p>
 <p><a class="link" href="privacy.html" target="_blank" rel="noopener">Read the privacy notice</a></p>
 <label class="tick"><input type="checkbox" id="agree"><span>I've read the privacy notice, and I agree to REPutation Hybrid Coaching storing and using my health information to coach me.</span></label>
+<label class="tick"><input type="checkbox" id="agree-garmin"><span><b>Optional:</b> I also agree to JJ using my Garmin data (sleep, resting heart rate, heart rate variability and running) to plan my training. I can change this at any time in the Readiness tab.</span></label>
 <button type="button" class="main" id="start" disabled>Start training</button>
 <p class="msg" id="consentmsg" role="status"></p>
 <p><button type="button" class="link" id="later">Not now, just show my plan</button></p>
@@ -153,7 +154,8 @@
 </svg>
 <div>
 <h3>Coming later</h3>
-<p>JJ will use your Garmin to help plan your training. There's nothing you need to check or do here.</p>
+<p>If you agree, JJ will use your Garmin to help plan your training. There are no scores for you to check.</p>
+<div id="garmin" hidden><h3>Sharing your Garmin data</h3><p id="garmin-now"></p><button type="button" class="btn2" id="garmin-set"></button><p class="msg" id="garmin-msg" role="status"></p></div>
 </div>
 </div></div>
 </section>

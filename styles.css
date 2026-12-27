@@ -234,6 +234,8 @@ body:not(.can-upload) .up,.read-only .save{display:none}
 .cards{display:grid;gap:12px;margin-top:14px}
 .card{background:var(--panel);border-radius:16px;padding:18px 16px}
 .card p{color:var(--soft);margin-top:10px}
+#garmin{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+#garmin .btn2{margin-top:12px}
 .watch{display:block;width:150px;height:auto;margin:4px auto 18px}
 .big{font-family:var(--head);font-size:64px;font-weight:600;line-height:1.1;color:var(--yellow)}
 .big small{font-size:26px;color:var(--ink)}

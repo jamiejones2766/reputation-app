@@ -108,7 +108,7 @@ function everyone(waiting){
 /* ---------- One athlete ---------- */
 
 function onePerson(t,waiting){
-  const top=add(el("section","cohead"),add(el("div"),el("h1","",t.p.name),el("p","sub",t.plan?t.plan.block:"No plan yet")));
+  const top=add(el("section","cohead"),add(el("div"),el("h1","",t.p.name),el("p","sub",(t.plan?t.plan.block:"No plan yet")+" · Garmin data: "+(t.p.garmin_consent_at?"agreed "+dayName(new Date(t.p.garmin_consent_at)):"not agreed"))));
   if(!t.plan)return [top];
   standIn(t);
   top.append(button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."})));

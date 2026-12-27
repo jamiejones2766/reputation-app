@@ -483,7 +483,7 @@ function progress(){
 
 function tab(name){
   [["plan","t-plan","v-plan"],["cal","t-cal","v-cal"],["ready","t-ready","v-ready"],["prog","t-prog","v-prog"]].forEach(([n,t,v])=>{$(t).setAttribute("aria-selected",n===name);$(v).style.display=n===name?"block":"none"});
-  if(name==="prog")progress();snap();
+  if(name==="prog")progress();if(name==="ready"){$("garmin-msg").textContent="";garmin()}snap();
 }
 // Survives a refresh: the week and tab for this visit, and anything typed but not saved until it's saved
 const draftKey=()=>"rep-drafts:"+athlete.id+":"+plan.id;
@@ -658,8 +658,22 @@ $("retry").addEventListener("click",boot);
 $("agree").addEventListener("change",()=>{$("start").disabled=!$("agree").checked});
 $("start").addEventListener("click",async()=>{
   const b=$("start");b.disabled=true;$("consentmsg").textContent="Saving…";
-  try{me.consent_at=await Data.giveConsent();$("consentmsg").textContent="";await openAthlete(me)}
+  try{const at=await Data.giveConsent();me.garmin_consent_at=await Data.setGarmin($("agree-garmin").checked);me.consent_at=at;$("consentmsg").textContent="";await openAthlete(me)}
   catch(e){if($("screen-consent").hidden)show("consent");b.disabled=false;$("consentmsg").textContent=problem(e,"That didn't save. Try again in a minute.").replace(" What you typed is kept on this phone.","")}
+});
+// The Garmin answer is separate, and can be changed in the Readiness tab
+function garmin(){
+  const yes=!!me.garmin_consent_at;
+  $("garmin").hidden=!canLog();
+  $("garmin-now").textContent=yes?"You've agreed to JJ using your sleep, resting heart rate, heart rate variability and running to plan your training."
+    :"JJ isn't allowed to use your Garmin data. If you agree, JJ can use your sleep, resting heart rate, heart rate variability and running to plan your training.";
+  $("garmin-set").textContent=yes?"Stop sharing":"I agree";
+}
+$("garmin-set").addEventListener("click",async()=>{
+  const b=$("garmin-set"),m=$("garmin-msg");b.disabled=true;m.textContent="Saving…";
+  try{me.garmin_consent_at=await Data.setGarmin(!me.garmin_consent_at);garmin();m.textContent=me.garmin_consent_at?"Saved. Thank you.":"Saved. JJ will stop using it."}
+  catch(e){m.textContent="That didn't save, so nothing has changed. Check your connection and try again."}
+  b.disabled=false;
 });
 $("later").addEventListener("click",()=>openAthlete(me).catch(boot));
 $("consentnow").addEventListener("click",()=>show("consent"));

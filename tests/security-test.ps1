@@ -113,6 +113,8 @@ Test-That "can't change a plan" (-not $r.Ok) $r.Status
 $r = Invoke-Api POST '/rest/v1/rpc/delete_athlete' $a.Token (@{ target = $b.Id } | ConvertTo-Json)
 Test-That "can't delete B" (-not $r.Ok) $r.Status
 
+$r = Invoke-Api PATCH "/rest/v1/profiles?id=eq.$($b.Id)" $a.Token '{"garmin_consent_at":"2027-01-01"}'
+Test-That "can't agree to Garmin sharing for B" (-not $r.Ok) $r.Status
 $clip = @{ target_athlete = $a.Id; target_plan = $a.Plan; target_sid = $sid; target_clip = 'x' } | ConvertTo-Json
 $r = Invoke-Api POST '/rest/v1/rpc/mark_clip_removed' $a.Token $clip
 Test-That "can't use the coach's video remover" ($r.Status -eq 403) $r.Status
@@ -127,6 +129,8 @@ foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts') {
 }
 $r = Invoke-Api POST '/rest/v1/rpc/mark_clip_removed' $null $clip
 Test-That 'video remover refused' (-not $r.Ok) $r.Status
+$r = Invoke-Api POST '/rest/v1/rpc/set_garmin_consent' $null '{"agree":true}'
+Test-That 'Garmin answer refused' (-not $r.Ok) $r.Status
 foreach ($kind in 'public', 'authenticated') {
   $r = Invoke-Api GET "/storage/v1/object/$kind/form-videos/$($b.File)" $null
   Test-That "file refused ($kind address)" (-not $r.Ok) $r.Status
