@@ -91,6 +91,23 @@
 <p><button type="button" class="link" id="later">Not now, just show my plan</button></p>
 </div></div>
 
+<div class="screen" id="screen-deal" hidden><div class="in narrow">
+<img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
+<h1 id="deal-h"></h1>
+<p id="deal-intro">Read this through before your coaching starts. Message JJ first if anything isn't clear or doesn't match what you agreed.</p>
+<div id="deal-body" class="deal"></div>
+<form id="deal-form" novalidate>
+<label class="tick"><input type="checkbox" id="deal-yes"><span id="deal-yes-say"></span></label>
+<label class="tick" id="deal-early-row"><input type="checkbox" id="deal-early"><span>Please start my coaching within the next 14 days. If I cancel in that time, I'll pay only for the coaching I've had up to then.</span></label>
+<label class="field" for="deal-name">Your full name</label>
+<input id="deal-name" autocomplete="name" maxlength="100">
+<button type="submit" class="main" id="deal-go"></button>
+<p class="msg" id="deal-msg" role="status"></p>
+</form>
+<div id="deal-done"><p id="deal-signed" class="signed" role="status"></p><button type="button" class="btn2" id="deal-save">Download a copy to keep</button></div>
+<p><button type="button" class="link" id="deal-later"></button></p>
+</div></div>
+
 <div class="screen" id="screen-coach" hidden><div class="dash">
 <div class="cobar">
 <img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
@@ -114,6 +131,7 @@
 <button role="tab" id="t-prog" aria-controls="v-prog" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-prog"/></svg>Progress</button>
 </nav>
 <p id="noconsent" hidden>You can read your plan, but you can't log yet. <button type="button" class="link" id="consentnow">Read the privacy notice and agree</button></p>
+<p id="deal-wait" class="nudge" hidden>Your coaching agreement is ready. <button type="button" class="link" id="deal-read">Read it and agree</button></p>
 </div></header>
 
 <main>
@@ -196,6 +214,7 @@
 <p class="msg" id="delmsg" role="status"></p>
 </div>
 <a class="link" href="privacy.html">Privacy notice</a>
+<button type="button" class="link" id="deal-open" hidden>Coaching agreement</button>
 <button type="button" class="link" data-logout>Log out</button>
 </footer>
 </div>
@@ -237,6 +256,19 @@
 <p class="msg" id="im-msg" role="status"></p>
 </dialog>
 
+<dialog id="dl-box" aria-labelledby="dl-h">
+<h2 id="dl-h"></h2>
+<div id="dl-now"></div>
+<h3 id="dl-new"></h3>
+<p class="sub">Paste the whole agreement. The first heading becomes its title.</p>
+<textarea id="dl-text" aria-label="Agreement" spellcheck="false" autocomplete="off"></textarea>
+<label class="tick"><input type="checkbox" id="dl-pays" checked><span>It includes payments</span></label>
+<label class="tick"><input type="checkbox" id="dl-soon" checked><span>Coaching starts within 14 days of them agreeing</span></label>
+<details id="dl-pre" class="dlone" hidden><summary><b>See how it looks</b></summary><h2 id="dl-pre-h"></h2><div id="dl-pre-body" class="deal"></div></details>
+<p class="msg" id="dl-msg" role="status"></p>
+<div class="imbtns"><button type="button" class="main" id="dl-send" disabled></button><button type="button" class="btn2" data-dl-close>Close</button></div>
+</dialog>
+
 <dialog id="h-box" aria-labelledby="hi-h">
 <h2 id="hi-h">Import past training</h2>
 <p class="sub">1. Copy the request and paste it into the Claude chat that has your plan.</p>
@@ -270,5 +302,6 @@
 <script src="coach-plan.js"></script>
 <script src="readiness.js"></script>
 <script src="history.js"></script>
+<script src="agreement.js"></script>
 </body>
 </html>

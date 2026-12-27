@@ -335,7 +335,7 @@ a{color:var(--ink)}
 #coachbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:18px;font-size:15px;color:var(--soft)}
 #blockpick{display:inline-flex;align-items:center;gap:10px;margin-top:12px;font-weight:600}
 select{min-height:44px;padding:8px 12px;background:var(--panel2);color:var(--ink);border:1px solid var(--edge);border-radius:10px;font:inherit;font-size:16px}
-#noconsent{margin-top:14px;padding:12px 14px;background:var(--panel2);border-radius:10px;font-size:15px}
+#noconsent,.nudge{margin-top:14px;padding:12px 14px;background:var(--panel2);border-radius:10px;font-size:15px}
 .unsaved{display:none;color:var(--ink);font-weight:600;white-space:nowrap}
 .unsaved-work .st .unsaved{display:inline;color:#7a5a00}
 .read-only input:disabled,.read-only textarea:disabled,.read-only .pick button:disabled{opacity:1;cursor:default;color:var(--ink);-webkit-text-fill-color:currentColor}
@@ -439,3 +439,20 @@ select{min-height:44px;padding:8px 12px;background:var(--panel2);color:var(--ink
 .card .hsub{margin-top:4px}
 #h-bar{margin-top:16px}
 #h-box .link{margin-top:8px}
+
+/* ---------- Coaching agreement ---------- */
+.deal{overflow-wrap:break-word}
+.narrow>.deal{margin-top:18px;padding:4px 18px 18px;background:var(--panel);border-radius:16px}
+.deal h2{margin:26px 0 8px;font-size:21px}
+.deal h3{margin:18px 0 6px;font-size:17px}
+.deal p{margin-top:8px}
+.deal ul{margin:8px 0;padding-left:20px}
+.deal li{margin-top:6px}
+.deal table{table-layout:auto}
+.signed{margin:18px 0 12px;padding:14px;background:var(--panel);border-radius:12px;font-weight:600}
+#dl-new{margin-top:22px}
+.dlone{margin-top:14px;padding:0 14px;border:1px solid var(--line);border-radius:12px}
+.dlone[open]{padding-bottom:16px}
+.dlone summary{display:grid;gap:2px;min-height:48px;align-content:center;padding:10px 0;cursor:pointer}
+.dlone summary span{font-size:15px;color:var(--soft)}
+#deal-form .field{display:block;margin-top:18px}

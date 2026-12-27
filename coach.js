@@ -14,8 +14,9 @@ async function openCoach(at=null){
   team=await Promise.all(people.map(async p=>{
     const all=await Data.plans(p.id);
     plans=all;const now=currentPlan();
+    const agreed=await Data.agreements(p.id).catch(()=>[]);
     const [l,o]=now?await Promise.all([Data.logs(p.id,now.id),Data.ownWorkouts(p.id)]):[{},[]];
-    return {p,plans:all,plan:now,logs:l,own:o}}));
+    return {p,plans:all,plan:now,logs:l,own:o,deals:agreed}}));
   $("coachlist-msg").textContent=people.length?"":"No athletes yet.";
   $("co-when").textContent="Updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   coAt=team.some(t=>t.p.id===at)?at:null;coPick=null;
@@ -132,11 +133,12 @@ function everyone(waiting){
 /* ---------- One athlete ---------- */
 
 function onePerson(t,waiting){
-  const top=add(el("section","cohead"),add(el("div"),el("h1","",t.p.name),el("p","sub",(t.plan?t.plan.block:"No plan yet")+" · Garmin data: "+(t.p.garmin_consent_at?"agreed "+dayName(new Date(t.p.garmin_consent_at)):"not agreed"))));
-  if(!t.plan)return [top];
+  const top=add(el("section","cohead"),add(el("div"),el("h1","",t.p.name),el("p","sub",(t.plan?t.plan.block:"No plan yet")+" · Garmin data: "+(t.p.garmin_consent_at?"agreed "+dayName(new Date(t.p.garmin_consent_at)):"not agreed")+" · Agreement: "+dealState(t))));
+  const agreement=button("btn2",t.deals.length?"Agreement":"Add agreement",()=>openDeals(t));
+  if(!t.plan)return [add(top,add(el("div","cobtns"),agreement))];   // an agreement can go out before the plan
   standIn(t);
   top.append(add(el("div","cobtns"),button("btn2","Copy for Claude",()=>copyForClaude(t)),button("btn2","Import changes",()=>openImport(t)),
-    t.p.sees_readiness?button("btn2","Import Garmin",()=>openReadinessImport(t.p)):null,button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."}))));
+    t.p.sees_readiness?button("btn2","Import Garmin",()=>openReadinessImport(t.p)):null,agreement,button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."}))));
   const weeks=el("div","coweeks");
   W.forEach((w,i)=>{const ss=w.d.flat().filter(s=>s.k!=="rest"),b=button("",null,()=>{coWk=i;coPick=null;drawCoach()});
     b.setAttribute("aria-pressed",i===coWk);add(b,el("b","","Week "+(i+1)),el("span","",weekDates(i)),el("span","",ss.filter(isLogged).length+" of "+ss.length+" logged"));weeks.append(b)});

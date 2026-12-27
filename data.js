@@ -99,6 +99,13 @@ const Data = (() => {
   const readiness = async athleteId => check(await client.from("readiness").select(NIGHT_COLS).eq("athlete_id", athleteId).order("day", { ascending: false }).limit(120).abortSignal(limit())).reverse();
   const saveReadiness = async (athleteId, list) => check(await client.from("readiness").upsert(list.map(n => ({ ...n, athlete_id: athleteId })), { onConflict: "athlete_id,day" }).abortSignal(limit()));
 
+  /* ---------- Coaching agreements ---------- */
+
+  const agreements = async athleteId => check(await client.from("agreements").select("id,title,body,pays,starts_soon,sent_at,agreed_at,agreed_name,asked_early").eq("athlete_id", athleteId).order("sent_at", { ascending: false }).abortSignal(limit()));
+  const agree = async (id, name, early) => check(await client.rpc("agree_to", { target: id, typed_name: name, early }).abortSignal(limit()));
+  const sendAgreement = async (athleteId, title, body, pays, soon) => check(await client.rpc("send_agreement", { target: athleteId, new_title: title, new_body: body, new_pays: pays, new_starts_soon: soon }).abortSignal(limit()));
+  const withdrawAgreement = async id => check(await client.rpc("withdraw_agreement", { target: id }).abortSignal(limit()));
+
   /* ---------- Past training ---------- */
 
   const HIST_COLS = "kind,day,name,done,in_kg,km,mins,hr,watts";
@@ -181,9 +188,9 @@ const Data = (() => {
       for (let page; (page = check(await client.from(table).select("*").order("id").range(rows.length, rows.length + 999).abortSignal(limit()))).length;) rows.push(...page);
       return rows;
     };
-    const [profiles, plans, logs, own_workouts, readiness, history] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history"].map(all));
-    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history };
+    const [profiles, plans, logs, own_workouts, readiness, history, agreements] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history", "agreements"].map(all));
+    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup, changePlan, lastPlan };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup, changePlan, lastPlan };
 })();

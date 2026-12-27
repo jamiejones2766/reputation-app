@@ -639,9 +639,9 @@ document.addEventListener("visibilitychange",()=>{
 
 /* ==================== OPENING THE APP ==================== */
 
-// Only one of these shows at a time: loading, login, consent, coach, app
+// Only one of these shows at a time: loading, login, consent, deal (the coaching agreement), coach, app
 function show(name){
-  ["loading","login","consent","coach","app"].forEach(n=>$("screen-"+n).hidden=n!==name);
+  ["loading","login","consent","deal","coach","app"].forEach(n=>$("screen-"+n).hidden=n!==name);
   scrollTo(0,0);
 }
 function loadingText(t,retry){$("loadmsg").textContent=t;$("retry").hidden=!retry;$("loadspin").hidden=!!retry;show("loading")}
@@ -656,7 +656,7 @@ async function boot(){
     if(!me){loadingText("You're logged in, but your training isn't set up yet. Let JJ know.",true);$("loadlogout").hidden=false;return}
     if(me.role==="coach")await openCoach();
     else if(!me.consent_at)show("consent");
-    else await openAthlete(me);
+    else await enter();
   }catch(e){
     if(e.kind==="loggedout"){await Data.logOut();show("login");return}
     loadingText(e.kind==="offline"||navigator.onLine===false?"Can't connect. Check your signal and try again.":"Something went wrong. Try again in a minute.",true);
@@ -684,7 +684,7 @@ async function openAthlete(p){
   $("coachbar").hidden=!coach;
   $("coachmsg").textContent=coach?"You can look, but only "+p.name+" can log.":"";
   $("danger").hidden=!coach;$("delname").value="";$("delmsg").textContent="";$("delwho").textContent=p.name;
-  $("noconsent").hidden=coach||!!me.consent_at;
+  $("noconsent").hidden=coach||!!me.consent_at;dealLinks();
   if(!plans.length){
     if(coach){show("coach");$("coachlist-msg").textContent=p.name+" doesn't have a plan yet.";return}
     loadingText("Your plan isn't here yet. JJ is still putting it together.",true);$("loadlogout").hidden=false;return;
@@ -759,7 +759,7 @@ $("retry").addEventListener("click",boot);
 $("agree").addEventListener("change",()=>{$("start").disabled=!$("agree").checked});
 $("start").addEventListener("click",async()=>{
   const b=$("start");b.disabled=true;$("consentmsg").textContent="Saving…";
-  try{const at=await Data.giveConsent();me.garmin_consent_at=await Data.setGarmin($("agree-garmin").checked);me.consent_at=at;$("consentmsg").textContent="";await openAthlete(me)}
+  try{const at=await Data.giveConsent();me.garmin_consent_at=await Data.setGarmin($("agree-garmin").checked);me.consent_at=at;$("consentmsg").textContent="";await enter()}
   catch(e){if($("screen-consent").hidden)show("consent");b.disabled=false;$("consentmsg").textContent=problem(e,"That didn't save. Try again in a minute.").replace(" What you typed is kept on this phone.","")}
 });
 // The Garmin answer is separate, and can be changed in the Readiness tab
