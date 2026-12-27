@@ -143,7 +143,19 @@
 
 <section class="in tab" id="v-ready">
 <h2>Readiness</h2>
-<div class="cards"><div class="card">
+<div id="rd" hidden>
+<p class="msg" id="rd-msg" role="status"></p>
+<div id="rd-show" hidden>
+<div id="rd-call"></div>
+<h3 class="rh">Last 14 days</h3>
+<div id="rd-days"></div>
+<p class="rkey"><span><i class="train"></i>Train as planned</span><span><i class="easy"></i>Go easy</span><span><i class="restd"></i>Rest</span></p>
+<div class="cards" id="rd-cards"></div>
+<p class="rfoot">Your normal comes from your own last 60 nights, or 28 for sleep. It's a guide: how you feel comes first.</p>
+</div>
+<button type="button" class="btn2" id="rd-import" hidden>Import Garmin numbers</button>
+</div>
+<div class="cards"><div class="card" id="rd-card">
 <svg class="watch" viewBox="0 0 150 190" aria-hidden="true">
   <path d="M48 48 53 2h44l5 46M48 142l5 46h44l5-46" fill="#2d2d2d"/>
   <path d="M97 2h-8l4 46h9zM97 188h-8l4-46h9z" fill="#222"/>
@@ -154,8 +166,8 @@
   <path d="M88 101a17 17 0 1 1-19-23 14 14 0 0 0 19 23z" fill="#fff"/>
 </svg>
 <div>
-<h3>Coming later</h3>
-<p>If you agree, JJ will use your Garmin to help plan your training. There are no scores for you to check.</p>
+<div id="rd-later"><h3>Coming later</h3>
+<p>If you agree, JJ will use your Garmin to help plan your training. There are no scores for you to check.</p></div>
 <div id="garmin" hidden><h3>Sharing your Garmin data</h3><p id="garmin-now"></p><button type="button" class="btn2" id="garmin-set"></button><p class="msg" id="garmin-msg" role="status"></p></div>
 </div>
 </div></div>
@@ -222,6 +234,17 @@
 <p class="msg" id="im-msg" role="status"></p>
 </dialog>
 
+<dialog id="rd-box" aria-labelledby="rdi-h">
+<h2 id="rdi-h">Import Garmin numbers</h2>
+<p class="sub">1. Copy the request and paste it into Claude chat.</p>
+<button type="button" class="btn2" id="rdi-copy">Copy the request</button>
+<p class="sub">2. Paste Claude's answer here.</p>
+<textarea id="rdi-text" aria-label="Numbers from Claude" spellcheck="false" autocomplete="off"></textarea>
+<p id="rdi-sum" role="status"></p>
+<p class="msg" id="rdi-msg" role="status"></p>
+<div class="imbtns"><button type="button" class="main" id="rdi-check">Check</button><button type="button" class="main" id="rdi-save" hidden>Save</button><button type="button" class="btn2" data-rd-close>Cancel</button></div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js" integrity="sha384-UlHjK3F7TCQCEUpnoa1ohMbP2oaWB3Aypv4gMo511vaZ86uUZ0Zv7UzZ0J1zRUT1" crossorigin="anonymous"></script>
 <script src="config.js"></script>
@@ -230,5 +253,6 @@
 <script src="app.js"></script>
 <script src="rest.js"></script>
 <script src="coach-plan.js"></script>
+<script src="readiness.js"></script>
 </body>
 </html>

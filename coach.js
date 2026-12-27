@@ -136,7 +136,7 @@ function onePerson(t,waiting){
   if(!t.plan)return [top];
   standIn(t);
   top.append(add(el("div","cobtns"),button("btn2","Copy for Claude",()=>copyForClaude(t)),button("btn2","Import changes",()=>openImport(t)),
-    button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."}))));
+    t.p.sees_readiness?button("btn2","Import Garmin",()=>openReadinessImport(t.p)):null,button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."}))));
   const weeks=el("div","coweeks");
   W.forEach((w,i)=>{const ss=w.d.flat().filter(s=>s.k!=="rest"),b=button("",null,()=>{coWk=i;coPick=null;drawCoach()});
     b.setAttribute("aria-pressed",i===coWk);add(b,el("b","","Week "+(i+1)),el("span","",weekDates(i)),el("span","",ss.filter(isLogged).length+" of "+ss.length+" logged"));weeks.append(b)});

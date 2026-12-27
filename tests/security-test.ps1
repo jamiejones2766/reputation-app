@@ -115,6 +115,13 @@ Test-That "can't delete B" (-not $r.Ok) $r.Status
 
 $r = Invoke-Api PATCH "/rest/v1/profiles?id=eq.$($b.Id)" $a.Token '{"garmin_consent_at":"2027-01-01"}'
 Test-That "can't agree to Garmin sharing for B" (-not $r.Ok) $r.Status
+$r = Invoke-Api PATCH "/rest/v1/profiles?id=eq.$($a.Id)" $a.Token '{"sees_readiness":true}'
+Test-That "can't switch on Readiness" (-not $r.Ok) $r.Status
+$r = Invoke-Api GET '/rest/v1/readiness?select=athlete_id' $a.Token
+Test-That "can't see anyone's readiness numbers" ($r.Ok -and (Get-Rows $r).Count -eq 0) $r.Text
+$night = @{ athlete_id = $b.Id; day = '2026-12-01'; rhr = 50 } | ConvertTo-Json
+$r = Invoke-Api POST '/rest/v1/readiness?on_conflict=athlete_id,day' $a.Token $night $merge
+Test-That "can't add readiness numbers for B" (-not $r.Ok) $r.Status
 $change = @{ target_plan = $a.Plan; plan_was = @(); plan_now = @() } | ConvertTo-Json
 $r = Invoke-Api POST '/rest/v1/rpc/change_plan' $a.Token $change
 Test-That "can't use the coach's plan changer" ($r.Status -eq 403) $r.Status
@@ -128,7 +135,7 @@ $r = Invoke-Api POST "/storage/v1/object/sign/form-videos/$($b.File)" $b.Token '
 Test-That "can't delete B's file" $r.Ok $r.Status
 
 Write-Host "`nSomeone who isn't logged in gets nothing"
-foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts', 'plan_history') {
+foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts', 'plan_history', 'readiness') {
   $r = Invoke-Api GET "/rest/v1/$t" $null
   Test-That "$t refused" (-not $r.Ok) "$($r.Status) $($r.Text)"
 }

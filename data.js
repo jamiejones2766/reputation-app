@@ -54,7 +54,7 @@ const Data = (() => {
 
   /* ---------- People and plans ---------- */
 
-  const profile = async id => check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at").eq("id", id).abortSignal(limit()).maybeSingle());
+  const profile = async id => check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness").eq("id", id).abortSignal(limit()).maybeSingle());
   const giveConsent = async () => check(await client.rpc("give_consent").abortSignal(limit()));
   // The date they agreed to Garmin data being used, or null if they said no
   const setGarmin = async agree => check(await client.rpc("set_garmin_consent", { agree }).abortSignal(limit()));
@@ -66,7 +66,7 @@ const Data = (() => {
 
   // Coach only: every athlete, each with their most recent log
   async function athletes() {
-    const people = check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at").eq("role", "athlete").order("name").abortSignal(limit()));
+    const people = check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness").eq("role", "athlete").order("name").abortSignal(limit()));
     return Promise.all(people.map(async p => ({ ...p,
       last: check(await client.from("logs").select("title,effort,niggle,saved_at").eq("athlete_id", p.id).not("saved_at", "is", null)
         .order("saved_at", { ascending: false }).limit(1).abortSignal(limit()))[0] || null })));
@@ -91,6 +91,13 @@ const Data = (() => {
   const ownWorkouts = async athleteId => check(await client.from("own_workouts").select(OWN_COLS).eq("athlete_id", athleteId).order("day").abortSignal(limit()));
   const saveOwn = async (athleteId, x) => check(await client.from("own_workouts").upsert({ ...x, athlete_id: athleteId }, { onConflict: "id" }).select(OWN_COLS).abortSignal(limit()).single());
   const deleteOwn = async id => check(await client.from("own_workouts").delete().eq("id", id).abortSignal(limit()));
+
+  /* ---------- Readiness numbers ---------- */
+
+  // Up to 120 nights, oldest first. Saving a night again replaces it
+  const NIGHT_COLS = "day,sleep_min,sleep_score,rhr,hrv";
+  const readiness = async athleteId => check(await client.from("readiness").select(NIGHT_COLS).eq("athlete_id", athleteId).order("day", { ascending: false }).limit(120).abortSignal(limit())).reverse();
+  const saveReadiness = async (athleteId, list) => check(await client.from("readiness").upsert(list.map(n => ({ ...n, athlete_id: athleteId })), { onConflict: "athlete_id,day" }).abortSignal(limit()));
 
   /* ---------- Form videos ---------- */
 
@@ -167,9 +174,9 @@ const Data = (() => {
       for (let page; (page = check(await client.from(table).select("*").order("id").range(rows.length, rows.length + 999).abortSignal(limit()))).length;) rows.push(...page);
       return rows;
     };
-    const [profiles, plans, logs, own_workouts] = await Promise.all(["profiles", "plans", "logs", "own_workouts"].map(all));
-    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts };
+    const [profiles, plans, logs, own_workouts, readiness] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness"].map(all));
+    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup, changePlan, lastPlan };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup, changePlan, lastPlan };
 })();

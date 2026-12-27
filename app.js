@@ -89,7 +89,8 @@ const withKg=v=>/^[\d. \/–]*\d$|^\d[\d. \/–]*–$/.test(v)?v+" kg":v;
 const amount=(x,v)=>x.ph==="kg used"?withKg(String(v)):String(v);
 /* Weights per set. Every lift still saves one piece of text: "20" when all sets match, or "20 / 22.5 / 25".
    A set left empty saves as a dash. */
-const setCount=x=>{const m=/^(\d+) x /.exec(x.s||"");return x.ph==="kg used"&&m&&+m[1]>1&&+m[1]<9?+m[1]:0};
+// Exercises next to each other with the same "ss" letter are a superset: one box per set for reps too, not just kg
+const setCount=x=>{const m=/^(\d+) x /.exec(x.s||"");return (x.ph==="kg used"||x.ss&&x.ph!=="notes")&&m&&+m[1]>1&&+m[1]<9?+m[1]:0};
 const joinSets=a=>{const v=a.map(t=>t.replace(/\s*\/\s*/g," ").trim());return !v.some(Boolean)?"":v.every(t=>t===v[0])?v[0]:v.map(t=>t||"–").join(" / ")};
 const splitSets=(v,n)=>{const p=v.split("/").map(t=>t.trim());if(p.length===1)return Array(n).fill(p[0]);
   return Array.from({length:n},(_,k)=>k===n-1?p.slice(k).join(" "):p[k]||"").map(t=>t==="–"?"":t)};
@@ -122,14 +123,30 @@ function vidURL(x,s){
 }
 
 // One exercise with its log box. i is its position in the session, which is how weights are stored.
-function exHTML(x,s,i){
+function exHTML(x,s,i,tag=""){
   const fid=s.id+"-w"+i,url=vidURL(x,s),n=setCount(x);
   const name=url?`<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(x.n)}: watch on YouTube">${icon("play")}<span>${esc(x.n)}</span></a>`:n?`<b class="nm">${esc(x.n)}</b>`:`<label for="${fid}">${esc(x.n)}</label>`;
   return `<div class="ex${n||x.ph==="notes"||x.ph.length>10?" wide":""}">
-    <div>${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
-    ${n?setsHTML(x,fid,n):`<input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">`}
+    <div>${tag?`<i class="tag">${tag}</i>`:""}${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
+    ${n&&tag?"":n?setsHTML(x,fid,n):`<input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">`}
     ${canSwap(s)?swapHTML(x,s.id+"-s"+i):""}
   </div>`;
+}
+// A superset, round by round: set 1 is A then B, then set 2, and so on. The boxes save in the same place as any other set
+function superHTML(list,s,first){
+  const T=list.map((x,k)=>({x,t:"ABCDEFGH"[k],fid:s.id+"-w"+(first+k),n:setCount(x)})),rounds=Math.max(0,...T.map(o=>o.n)),boxed=T.filter(o=>o.n);
+  return `<div class="super"><p class="sshead">Superset: ${T.map(o=>o.t).join(", then ")}, then rest</p>${T.map((o,k)=>exHTML(o.x,s,first+k,o.t)).join("")}
+    <div class="rounds">${Array.from({length:rounds},(_,r)=>`<div class="round"><p><b>Set ${r+1}</b></p>${boxed.filter(o=>r<o.n).map(o=>{const u=o.x.ph==="kg used"?"kg":"reps";
+      return `<label><span class="who"><i class="tag">${o.t}</i><span data-ssn="${o.fid}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${o.fid}"${u==="kg"?"":" data-plain"}></em></span><input data-set="${o.fid}" aria-label="${esc(o.x.n)}, set ${r+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off"></label>`}).join("")}</div>`).join("")}</div>
+    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every set</button><input type="hidden" id="${o.fid}">`).join("")}</div>`;
+}
+function itemsHTML(items,s,first){
+  let out="";
+  for(let i=0;i<items.length;){
+    let j=i+1;while(items[i].ss&&j<items.length&&items[j].ss===items[i].ss)j++;
+    out+=j-i>1?superHTML(items.slice(i,j),s,first+i):exHTML(items[i],s,first+i);i=j;
+  }
+  return out;
 }
 function swapHTML(x,id){
   return `<div class="swap"><button type="button" class="link" data-swap="${id}" aria-label="Swap ${esc(x.n)}">Swap this</button>
@@ -142,6 +159,7 @@ function paintSwap(id,open){
   const on=!!e.value.trim(),box=$(id+"-box"),b=document.querySelector(`[data-swap="${id}"]`);
   if(open!=null)box.hidden=!open;else if(on)box.hidden=false;else if(!canLog())box.hidden=true;
   b.textContent=box.hidden?"Swap this":on?"Undo swap":"Cancel";e.closest(".ex").classList.toggle("swapped",on);
+  document.querySelectorAll(`[data-ssn="${id.replace(/-s(\d+)$/,"-w$1")}"]`).forEach(x=>{x.textContent=on?e.value.trim():x.dataset.name});
 }
 
 // One box per set. The hidden input holds them joined together, which is what gets saved.
@@ -164,8 +182,8 @@ function paintSets(fid){
 function paintLast(fid,p){
   const cells=[...document.querySelectorAll(`[data-last="${fid}"]`)];if(!cells.length)return;
   const v=p?splitSets(p.v,cells.length):[];
-  cells.forEach((c,k)=>{c.textContent=v[k]?v[k]+(/^[\d.]+$/.test(v[k])?" kg":""):""});
-  document.querySelector(`[data-lasthead="${fid}"]`).textContent=p?"Last time":"";
+  cells.forEach((c,k)=>{c.textContent=v[k]?v[k]+(/^[\d.]+$/.test(v[k])&&!("plain" in c.dataset)?" kg":""):""});
+  const head=document.querySelector(`[data-lasthead="${fid}"]`);if(head)head.textContent=p?"Last time":"";   // a superset says it beside each set
 }
 
 function blockHTML(b,s,first){
@@ -173,7 +191,7 @@ function blockHTML(b,s,first){
   if(b.t==="note")return `<div class="blk">${h}<p class="note">${esc(b.text)}</p></div>`;
   if(b.t==="steps")return `<div class="blk">${h}<ol class="steps">${b.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>`;
   if(b.t==="run")return `<div class="blk runbox"><h4>${esc(b.kind)} run: ${esc(b.dist)}</h4><p class="note">${esc(b.target)}</p></div>`;
-  if(["sets","station"].includes(b.t))return `<div class="blk">${h}${b.items.map((x,i)=>exHTML(x,s,first+i)).join("")}</div>`;
+  if(["sets","station"].includes(b.t))return `<div class="blk">${h}${itemsHTML(b.items,s,first)}</div>`;
   if(["amrap","fortime","emom"].includes(b.t)){
     const lab={amrap:"AMRAP",fortime:"For time",emom:"EMOM"}[b.t];
     return `<div class="blk"><h4>${lab}${b.cap?" · "+esc(b.cap):""}</h4>${b.items.map(x=>`<div class="ex plain"><span>${esc(x.n)}</span><span class="r">${esc(x.s)}</span></div>`).join("")}
@@ -549,7 +567,7 @@ function progress(){
 
 function tab(name){
   [["plan","t-plan","v-plan"],["cal","t-cal","v-cal"],["ready","t-ready","v-ready"],["prog","t-prog","v-prog"]].forEach(([n,t,v])=>{$(t).setAttribute("aria-selected",n===name);$(v).style.display=n===name?"block":"none"});
-  if(name==="prog")progress();if(name==="ready"){$("garmin-msg").textContent="";garmin()}snap();
+  if(name==="prog")progress();if(name==="ready"){$("garmin-msg").textContent="";garmin();loadReadiness()}snap();
 }
 // Survives a refresh: the week and tab for this visit, and anything typed but not saved until it's saved
 const draftKey=()=>"rep-drafts:"+athlete.id+":"+plan.id;
@@ -648,7 +666,7 @@ async function loadLogs(){
     const week=cur,open=[...document.querySelectorAll("#days details[open]")].map(e=>e.id);
     plans=all;usePlan(p);cur=week;renderWeek();open.forEach(id=>{const e=$(id);if(e)e.open=true});
   }else refresh();
-  if($("v-prog").style.display==="block")progress();
+  if($("v-prog").style.display==="block")progress();if($("v-ready").style.display==="block")loadReadiness();
 }
 
 async function openAthlete(p){
@@ -743,11 +761,12 @@ function garmin(){
   $("garmin").hidden=!canLog();
   $("garmin-now").textContent=yes?"You've agreed to JJ using your sleep, resting heart rate, heart rate variability and running to plan your training."
     :"JJ isn't allowed to use your Garmin data. If you agree, JJ can use your sleep, resting heart rate, heart rate variability and running to plan your training.";
+  if(yes&&me.sees_readiness)$("garmin-now").textContent+=" If you stop sharing, the numbers above are deleted from the app.";
   $("garmin-set").textContent=yes?"Stop sharing":"I agree";
 }
 $("garmin-set").addEventListener("click",async()=>{
   const b=$("garmin-set"),m=$("garmin-msg");b.disabled=true;m.textContent="Saving…";
-  try{me.garmin_consent_at=await Data.setGarmin(!me.garmin_consent_at);garmin();m.textContent=me.garmin_consent_at?"Saved. Thank you.":"Saved. JJ will stop using it."}
+  try{me.garmin_consent_at=await Data.setGarmin(!me.garmin_consent_at);garmin();loadReadiness();m.textContent=me.garmin_consent_at?"Saved. Thank you.":"Saved. JJ will stop using it."}
   catch(e){m.textContent="That didn't save, so nothing has changed. Check your connection and try again."}
   b.disabled=false;
 });

@@ -23,9 +23,9 @@ async function copyForClaude(t){
   drawCoach();
   m.textContent=await toClipboard(claudeText(t))?"Copied, with "+n+(n===1?" logged session.":" logged sessions.")+" Paste it into Claude chat.":"Your browser blocked the copy. Click the button again.";
 }
-async function toClipboard(text){
+async function toClipboard(text,near=document.body){
   try{await navigator.clipboard.writeText(text);return true}catch(e){}
-  const box=el("textarea");box.value=text;document.body.append(box);box.select();
+  const box=el("textarea");box.value=text;near.append(box);box.select();
   let ok=false;try{ok=document.execCommand("copy")}catch(e){}
   box.remove();return ok;
 }
@@ -58,6 +58,7 @@ function claudeText(t){
     "- Only include days that change. Each one replaces the whole day, so include the sessions that stay the same too.",
     "- Use the same format as the plan above. Session k is coach, strength, run, class or rest. A rest day is one session: {\"k\":\"rest\",\"text\":\"Rest day.\"}",
     "- Block t is note (h, text), steps (h, items as text), run (kind, dist, target), sets and station (h, items with n, s, ph and an optional x), or amrap, fortime and emom (cap as text like \"12 mins\", capS as the same time in seconds, items with n and s).",
+    "- For a superset, put the exercises next to each other in one sets block and give them the same \"ss\" letter, like \"ss\":\"A\". The app then shows them round by round. Use a different letter for the next superset.",
     "- Lifts use s like \"3 x 8\" and ph \"kg used\". Lifts with a demo video, so use these exact names: "+Object.keys(VIDS).filter(k=>VIDS[k]).join("; ")+".",
     "- These sessions are already logged and can't change or move: "+(seen.length?seen.map(s=>"week "+(s.w+1)+" "+DN[dayIndex(s)]+" "+s.title).join("; "):"none yet")+".");
   return out.join("\n");
@@ -106,7 +107,7 @@ function cleanSession(s,at){
       case "note":return {t:"note",...h,text:str(b.text,"a note",2000)};
       case "steps":return {t:"steps",...h,items:items(b,x=>str(x,"a step",500))};
       case "run":return {t:"run",kind:str(b.kind,"the run type",40),dist:str(b.dist,"the run distance",40),target:str(b.target,"the run target",500)};
-      case "sets":case "station":return {t:b.t,...h,items:items(b,x=>({n:str(x&&x.n,"an exercise name",120),s:str(x.s,"sets and reps for "+x.n,120),ph:str(x.ph||(b.t==="sets"?"kg used":"notes"),"ph",30),...opt(null,"x",x.x,500)}))};
+      case "sets":case "station":return {t:b.t,...h,items:items(b,x=>({n:str(x&&x.n,"an exercise name",120),s:str(x.s,"sets and reps for "+x.n,120),ph:str(x.ph||(b.t==="sets"?"kg used":"notes"),"ph",30),...opt(null,"x",x.x,500),...opt(null,"ss",x.ss,3)}))};
       // Circuits. capS is the timer in seconds, cap is how it reads
       case "amrap":case "fortime":case "emom":{
         if(b.capS!=null&&!(Number.isInteger(b.capS)&&b.capS>0&&b.capS<=7200))oops(at+": the timer in "+title+" should be whole seconds, like 720.");
@@ -125,7 +126,7 @@ const same=(a,b)=>{const sort=v=>Array.isArray(v)?v.map(sort):v&&typeof v==="obj
 const CIRCUIT={amrap:"AMRAP",fortime:"For time",emom:"EMOM"};
 const circuitLine=b=>CIRCUIT[b.t]?[CIRCUIT[b.t]+(b.cap?", "+b.cap:"")+(b.capS?" (timer "+Math.floor(b.capS/60)+":"+String(b.capS%60).padStart(2,"0")+")":"")+":"]:[];
 const dayLines=ss=>ss.flatMap(s=>s.k==="rest"?["Rest: "+s.text]:[s.title+" ("+KIND[s.k]+(s.when?", "+s.when:"")+")",...s.blocks.flatMap(b=>[...(b.h?[b.h+":"]:[]),...circuitLine(b),
-  ...(b.t==="note"?[b.text]:b.t==="run"?[b.kind+" run, "+b.dist+". "+b.target]:(b.items||[]).map(x=>typeof x==="string"?x:x.n+", "+x.s+(x.x?". "+x.x:"")))])]);
+  ...(b.t==="note"?[b.text]:b.t==="run"?[b.kind+" run, "+b.dist+". "+b.target]:(b.items||[]).map(x=>typeof x==="string"?x:(x.ss?"Superset "+x.ss+": ":"")+x.n+", "+x.s+(x.x?". "+x.x:"")))])]);
 function compare(was,now){
   const days=[];
   was.forEach((wk,w)=>wk.d.forEach((ss,d)=>{if(!same(ss,now[w].d[d]))days.push({w,d,a:ss,b:now[w].d[d]})}));
