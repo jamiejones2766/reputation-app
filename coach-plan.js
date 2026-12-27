@@ -5,6 +5,10 @@
 const KINDS=["coach","strength","run","class","rest"];
 let importing=null;                       // {t, was, now} while the import box is open
 
+// Each copy carries a short code for that athlete's plan, with no name in it.
+// Import checks it, so one athlete's changes can't be saved to another.
+const planCode=t=>t.plan.id.slice(0,8);
+
 /* ---------- Copy for Claude ---------- */
 
 // Get the newest logs first, without leaving the page
@@ -49,7 +53,8 @@ function claudeText(t){
   say("","THE PLAN (JSON, exactly as the app stores it)",...weeks.map(w=>JSON.stringify(w)),
     "","HOW TO GIVE ME CHANGES",
     "Talk it through with me first, and stay inside any medical limits I've told you about. Only when I ask for the changes to import, reply with one code block of JSON like this:",
-    '{"changes":[{"week":2,"day":"Fri","sessions":[ ...every session for that day... ]}]}',
+    '{"for":"'+planCode(t)+'","changes":[{"week":2,"day":"Fri","sessions":[ ...every session for that day... ]}]}',
+    "- Always include \"for\" exactly as it is above. The app uses it to check the changes are for the right athlete.",
     "- Only include days that change. Each one replaces the whole day, so include the sessions that stay the same too.",
     "- Use the same format as the plan above. Session k is coach, strength, run, class or rest. A rest day is one session: {\"k\":\"rest\",\"text\":\"Rest day.\"}",
     "- Block t is note (h, text), steps (h, items as text), run (kind, dist, target), or sets and station (h, items with n, s, ph and an optional x).",
@@ -66,6 +71,12 @@ function readChanges(text,was){
   let got;try{got=JSON.parse(text.slice(a,b+1))}catch(e){oops("I can't read that. Copy the whole code block from Claude and paste it again.")}
   const list=Array.isArray(got)?got:got.changes;
   if(!Array.isArray(list)||!list.length)oops("There are no changes in that. Ask Claude for \"the changes to import\".");
+  const code=Array.isArray(got)?null:got.for,mine=importing.t;
+  if(code!==planCode(mine)){
+    const other=team.find(x=>x.plan&&planCode(x)===code);
+    oops(other?"These changes are for "+other.p.name+", not "+mine.p.name+". Nothing has been changed."
+      :"I can't tell which athlete these changes are for. On "+mine.p.name+"'s page, click Copy for Claude, paste that into chat and ask for the changes again.");
+  }
   const now=structuredClone(was),used={};
   list.forEach(c=>{
     const w=c&&c.week,d=DN.findIndex(x=>x.toLowerCase()===String(c&&c.day||"").slice(0,3).toLowerCase());

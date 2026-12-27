@@ -66,7 +66,7 @@ In the email templates, open **Magic link or OTP**. Subject: `Your REPutation lo
 A new block is a new `add_plan` with a new start date. The app switches to it on that day, and older blocks stay in a "Training block" menu. Running `add_plan` again with the **same** start date replaces that plan and keeps its logs, so don't reorder exercises in sessions they've already logged.
 
 ## Changing a plan
-Dashboard > open the athlete > **Copy for Claude**, and paste it into Claude chat. When you've agreed what to change, ask for "the changes to import", then **Import changes** and paste them in. Sessions that are already logged can't change. **Import changes** also has an undo.
+Dashboard > open the athlete > **Copy for Claude**, and paste it into Claude chat. When you've agreed what to change, ask for "the changes to import", then **Import changes** and paste them in. Sessions that are already logged can't change, and changes written for one athlete can't be imported into another. **Import changes** also has an undo.
 
 Once you've changed a plan this way, don't run that athlete's original SQL file again: it would put the old plan back.
 
