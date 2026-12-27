@@ -178,8 +178,11 @@
 <div class="cards">
 <div class="card" id="p-runs-card"><h3 id="p-runs-h"></h3><div class="big"><span id="p-runs">0</span> <small id="p-of"></small></div><div id="p-grid"></div><p id="p-goal"></p></div>
 <div class="card" id="p-base"><h3>Baselines</h3><table><thead><tr><th>Test</th><th id="p-col1"></th><th id="p-col2"></th></tr></thead><tbody id="p-tests"></tbody></table></div>
+<div class="card full" id="h-runs" hidden><h3>Your running</h3><p class="hsub">Km a week</p><div id="h-chart"></div><div id="h-list"></div></div>
 <div class="card full"><h3>Strength: latest weights</h3><div id="p-lifts"></div><p id="p-lnone">Log your first strength session and your weights show here.</p></div>
 </div>
+<div id="h-bar" hidden><button type="button" class="btn2" id="h-import">Import past training</button></div>
+<p class="msg" id="h-msg" role="status"></p>
 </section>
 </main>
 <div id="rest" role="group" aria-label="Rest timer" hidden><span id="rest-say" role="status">Rest timer</span><output id="rest-clock" role="timer" aria-live="off"></output><button type="button" class="btn2" data-rest="60">60 sec</button><button type="button" class="btn2" data-rest="90">90 sec</button><button type="button" class="btn2" id="rest-stop" hidden>Stop</button></div>
@@ -234,6 +237,18 @@
 <p class="msg" id="im-msg" role="status"></p>
 </dialog>
 
+<dialog id="h-box" aria-labelledby="hi-h">
+<h2 id="hi-h">Import past training</h2>
+<p class="sub">1. Copy the request and paste it into the Claude chat that has your plan.</p>
+<button type="button" class="btn2" id="hi-copy">Copy the request</button>
+<p class="sub">2. Paste Claude's answer here.</p>
+<textarea id="hi-text" aria-label="Past training from Claude" spellcheck="false" autocomplete="off"></textarea>
+<p id="hi-sum" role="status"></p>
+<p class="msg" id="hi-msg" role="status"></p>
+<div class="imbtns"><button type="button" class="main" id="hi-check">Check</button><button type="button" class="main" id="hi-save" hidden>Save</button><button type="button" class="btn2" data-h-close>Cancel</button></div>
+<button type="button" class="link" id="hi-wipe" hidden></button>
+</dialog>
+
 <dialog id="rd-box" aria-labelledby="rdi-h">
 <h2 id="rdi-h">Import Garmin numbers</h2>
 <p class="sub">1. Copy the request and paste it into Claude chat.</p>
@@ -254,5 +269,6 @@
 <script src="rest.js"></script>
 <script src="coach-plan.js"></script>
 <script src="readiness.js"></script>
+<script src="history.js"></script>
 </body>
 </html>

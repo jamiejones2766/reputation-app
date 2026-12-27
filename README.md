@@ -13,6 +13,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `coach-plan.js` | Copy for Claude and Import changes, on an athlete's page in the dashboard |
 | `rest.js` | The rest timer in strength sessions, and keeping the screen on while it's used |
 | `readiness.js` | The Readiness tab and its import, for athletes who are switched on |
+| `history.js` | Past lifts and runs in the Progress tab, for the same athletes as Readiness |
 | `data.js` | Everything that talks to Supabase |
 | `config.js` | The Supabase address and publishable key |
 | `privacy.html` | Privacy notice |
@@ -22,6 +23,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `supabase/garmin-consent.sql` | Records whether an athlete agrees to their Garmin data being used. Run once, after `schema.sql` |
 | `supabase/change-plan.sql` | Lets the coach change a plan from the dashboard, and undo it. Run once, after `schema.sql` |
 | `supabase/readiness.sql` | The table for the Readiness numbers, and how to switch an athlete on. Run once, after `garmin-consent.sql` |
+| `supabase/history.sql` | The table for past lifts and runs. Run once, after `readiness.sql` |
 | `supabase/login-email.html` | Wording of the login code email |
 | `tests/security-test.ps1` | Proves athletes can't see each other's data |
 
@@ -29,7 +31,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 
 ### 1. Supabase project
 1. Create a project at supabase.com. Region: **West Europe (London)**. Save the database password in your password manager.
-2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql`, `supabase/remove-videos.sql`, `supabase/garmin-consent.sql`, `supabase/change-plan.sql` and `supabase/readiness.sql`.
+2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql`, `supabase/remove-videos.sql`, `supabase/garmin-consent.sql`, `supabase/change-plan.sql`, `supabase/readiness.sql` and `supabase/history.sql`.
 3. **Authentication > Sign In / Providers**: turn **off** "Allow new users to sign up". Under Email, set the code length to **6**.
 4. **Settings > API Keys**: copy the project address and the **publishable** key into `config.js`.
 

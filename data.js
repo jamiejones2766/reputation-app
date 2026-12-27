@@ -99,6 +99,13 @@ const Data = (() => {
   const readiness = async athleteId => check(await client.from("readiness").select(NIGHT_COLS).eq("athlete_id", athleteId).order("day", { ascending: false }).limit(120).abortSignal(limit())).reverse();
   const saveReadiness = async (athleteId, list) => check(await client.from("readiness").upsert(list.map(n => ({ ...n, athlete_id: athleteId })), { onConflict: "athlete_id,day" }).abortSignal(limit()));
 
+  /* ---------- Past training ---------- */
+
+  const HIST_COLS = "kind,day,name,done,in_kg,km,mins,hr,watts";
+  const history = async athleteId => check(await client.from("history").select(HIST_COLS).eq("athlete_id", athleteId).order("day", { ascending: false }).limit(1000).abortSignal(limit())).reverse();
+  const saveHistory = async (athleteId, list) => check(await client.from("history").upsert(list.map(x => ({ ...x, athlete_id: athleteId })), { onConflict: "athlete_id,kind,day,name" }).abortSignal(limit()));
+  const deleteHistory = async athleteId => check(await client.from("history").delete().eq("athlete_id", athleteId).abortSignal(limit()));
+
   /* ---------- Form videos ---------- */
 
   // Uploads in 6 MB pieces and picks up where it left off if the signal drops
@@ -174,9 +181,9 @@ const Data = (() => {
       for (let page; (page = check(await client.from(table).select("*").order("id").range(rows.length, rows.length + 999).abortSignal(limit()))).length;) rows.push(...page);
       return rows;
     };
-    const [profiles, plans, logs, own_workouts, readiness] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness"].map(all));
-    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness };
+    const [profiles, plans, logs, own_workouts, readiness, history] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history"].map(all));
+    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup, changePlan, lastPlan };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup, changePlan, lastPlan };
 })();

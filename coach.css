@@ -27,12 +27,12 @@
 .cobtns{display:flex;flex-wrap:wrap;gap:8px}
 
 /* Import changes */
-#plan-import,#rd-box{width:min(900px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px}
-#plan-import::backdrop,#rd-box::backdrop{background:rgba(0,0,0,.45)}
-#im-text,#rdi-text{min-height:180px;font-family:ui-monospace,Consolas,monospace}
-#rd-box{width:min(560px,100vw - 20px)}
-#rd-box .sub{margin:14px 0 8px}
-#rdi-sum:not(:empty){margin-top:12px;font-weight:600}
+#plan-import,#rd-box,#h-box{width:min(900px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+#plan-import::backdrop,#rd-box::backdrop,#h-box::backdrop{background:rgba(0,0,0,.45)}
+#im-text,#rdi-text,#hi-text{min-height:180px;font-family:ui-monospace,Consolas,monospace}
+#rd-box,#h-box{width:min(560px,100vw - 20px)}
+#rd-box .sub,#h-box .sub{margin:14px 0 8px}
+#rdi-sum:not(:empty),#hi-sum:not(:empty){margin-top:12px;font-weight:600}
 .imbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .imbtns .main{width:auto;margin:0;flex:1 1 220px}
 .imday{padding:14px 0;border-top:1px solid var(--line)}
@@ -41,7 +41,7 @@
 .colines li{padding:3px 8px;border-left:3px solid transparent;overflow-wrap:anywhere}
 .colines .out{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
 .colines .in{border-color:var(--ok);background:rgba(20,128,58,.1)}
-@media(min-width:700px){.imtwo{grid-template-columns:1fr 1fr}#plan-import,#rd-box{padding:24px}}
+@media(min-width:700px){.imtwo{grid-template-columns:1fr 1fr}#plan-import,#rd-box,#h-box{padding:24px}}
 
 /* To look at */
 .coitem{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}

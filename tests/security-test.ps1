@@ -122,6 +122,11 @@ Test-That "can't see anyone's readiness numbers" ($r.Ok -and (Get-Rows $r).Count
 $night = @{ athlete_id = $b.Id; day = '2026-12-01'; rhr = 50 } | ConvertTo-Json
 $r = Invoke-Api POST '/rest/v1/readiness?on_conflict=athlete_id,day' $a.Token $night $merge
 Test-That "can't add readiness numbers for B" (-not $r.Ok) $r.Status
+$r = Invoke-Api GET '/rest/v1/history?select=athlete_id' $a.Token
+Test-That "can't see anyone's past training" ($r.Ok -and (Get-Rows $r).Count -eq 0) $r.Text
+$old = @{ athlete_id = $b.Id; kind = 'lift'; day = '2026-12-01'; name = 'Security test'; done = '1' } | ConvertTo-Json
+$r = Invoke-Api POST '/rest/v1/history?on_conflict=athlete_id,kind,day,name' $a.Token $old $merge
+Test-That "can't add past training for B" (-not $r.Ok) $r.Status
 $change = @{ target_plan = $a.Plan; plan_was = @(); plan_now = @() } | ConvertTo-Json
 $r = Invoke-Api POST '/rest/v1/rpc/change_plan' $a.Token $change
 Test-That "can't use the coach's plan changer" ($r.Status -eq 403) $r.Status
@@ -135,7 +140,7 @@ $r = Invoke-Api POST "/storage/v1/object/sign/form-videos/$($b.File)" $b.Token '
 Test-That "can't delete B's file" $r.Ok $r.Status
 
 Write-Host "`nSomeone who isn't logged in gets nothing"
-foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts', 'plan_history', 'readiness') {
+foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts', 'plan_history', 'readiness', 'history') {
   $r = Invoke-Api GET "/rest/v1/$t" $null
   Test-That "$t refused" (-not $r.Ok) "$($r.Status) $($r.Text)"
 }

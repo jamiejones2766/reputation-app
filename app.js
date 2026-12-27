@@ -546,28 +546,35 @@ function progress(){
   $("p-base").hidden=!tests.length;$("p-col1").textContent=cols[0];$("p-col2").textContent=cols[1];
   const rows=tests.map(b=>[b.test,t(b.sid,b.i)]);
   $("p-tests").replaceChildren(...rows.map(r=>{const tr=el("tr");[r[0],r[1],"–"].forEach(v=>tr.append(el("td",v==="–"?"none":"",v)));return tr}));
-
+  drawLifts();
+}
+function drawLifts(){
   // Latest weight per exercise, with a bar per week when every entry is a plain number
   const lifts=Object.create(null);           // no built-in names, as an athlete can type any
   ALL.filter(s=>s.k==="strength").forEach(s=>{const L=logs[s.id];if(!L||!L.weights)return;
     logItems(s).forEach((x,i)=>{if(L.weights[i]){const n=didName(s,i);(lifts[n]=lifts[n]||[]).push({v:String(L.weights[i]),w:s.w,x})}})});
-  const names=Object.keys(lifts);
-  $("p-lnone").style.display=names.length?"none":"block";
+  const names=Object.keys(lifts),before=Object.create(null);   // before: lifts imported from before the app, by lower-case name
+  pastLifts().forEach(x=>{const k=x.name.toLowerCase();(before[k]=before[k]||{n:x.name,list:[]}).list.push({v:x.done,when:shortDay(x.day),kg:x.in_kg})});
+  const only=Object.values(before).filter(b=>!names.some(n=>sameName(n,b.n)));
+  $("p-lnone").style.display=names.length||only.length?"none":"block";
   $("p-lifts").replaceChildren(...names.map(n=>{
+    const old=before[n.trim().toLowerCase()];
+    if(old)return liftRow(n,old.list.concat(lifts[n].map(o=>({v:o.v,when:"Week "+(o.w+1),kg:o.x.ph==="kg used"}))));
     const list=lifts[n],last=list[list.length-1],row=el("div","lift");
     const nums=list.map(o=>topSet(o.v)),max=Math.max(...nums);
     const bars=el("span","bars");bars.setAttribute("aria-hidden","true");
     if(max>0)for(let w=0;w<W.length;w++){const k=list.findIndex(o=>o.w===w),b=el("i",k<0?"":list[k]===last?"last":"on");b.style.height=(k<0?0:nums[k]/max*100)+"%";bars.append(b)}
     const top=nums[nums.length-1],many=last.x.ph==="kg used"&&last.v.includes("/")&&top>=0;
     const v=el("span","v",many?top+" kg":amount(last.x,last.v));if(many)v.append(el("small","",last.v));v.append(el("small","","Week "+(last.w+1)));
-    row.append(el("span","n",n),bars,v);return row}));
+    row.append(el("span","n",n),bars,v);return row}),
+    ...(only.length&&names.length?[el("h4","hold","Before this plan")]:[]),...only.map(b=>liftRow(b.n,b.list)));
 }
 
 /* ==================== TABS, TAPS AND RELOADS ==================== */
 
 function tab(name){
   [["plan","t-plan","v-plan"],["cal","t-cal","v-cal"],["ready","t-ready","v-ready"],["prog","t-prog","v-prog"]].forEach(([n,t,v])=>{$(t).setAttribute("aria-selected",n===name);$(v).style.display=n===name?"block":"none"});
-  if(name==="prog")progress();if(name==="ready"){$("garmin-msg").textContent="";garmin();loadReadiness()}snap();
+  if(name==="prog"){progress();loadHistory()}if(name==="ready"){$("garmin-msg").textContent="";garmin();loadReadiness()}snap();
 }
 // Survives a refresh: the week and tab for this visit, and anything typed but not saved until it's saved
 const draftKey=()=>"rep-drafts:"+athlete.id+":"+plan.id;
@@ -761,7 +768,7 @@ function garmin(){
   $("garmin").hidden=!canLog();
   $("garmin-now").textContent=yes?"You've agreed to JJ using your sleep, resting heart rate, heart rate variability and running to plan your training."
     :"JJ isn't allowed to use your Garmin data. If you agree, JJ can use your sleep, resting heart rate, heart rate variability and running to plan your training.";
-  if(yes&&me.sees_readiness)$("garmin-now").textContent+=" If you stop sharing, the numbers above are deleted from the app.";
+  if(yes&&me.sees_readiness)$("garmin-now").textContent+=" If you stop sharing, the numbers above and any runs you imported are deleted from the app.";
   $("garmin-set").textContent=yes?"Stop sharing":"I agree";
 }
 $("garmin-set").addEventListener("click",async()=>{
