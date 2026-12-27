@@ -1,0 +1,528 @@
+/* The app's screens and logging. Talks to the database only through Data (data.js). */
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=(name,cls="")=>`<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+// Demo videos for the lifts, shared by every athlete: one YouTube link per exercise, between the quotes.
+// Empty means no link. HYROX stations have none: JJ coaches those in person.
+const VIDS={
+  "Goblet squat": "https://www.youtube.com/watch?v=4YVgTSY2E38",
+  "Dumbbell Romanian deadlift": "https://www.youtube.com/watch?v=hQgFixeXdZo",
+  "Rear-foot elevated split squat": "https://www.youtube.com/watch?v=8kvZmrlOo2M",
+  "Single-leg calf raise, straight knee": "https://www.youtube.com/watch?v=7beBAKg6LUc",
+  "Bent-knee calf raise": "https://www.youtube.com/watch?v=atUz_RyJgrg",
+  "Tib raise": "https://www.youtube.com/watch?v=dnxy5DhY0Ks",
+  "Side plank": "https://www.youtube.com/watch?v=44ND4bOB-T0",
+  "Single-arm dumbbell row": "https://www.youtube.com/watch?v=fURsHPHgssI",
+  "Lat pulldown": "https://www.youtube.com/watch?v=trZQjegcRx0",
+  "Half-kneeling landmine press": "https://www.youtube.com/watch?v=qofz4WVKrUQ",
+  "Hip thrust": "https://www.youtube.com/watch?v=UAzA6GGhUaw",
+  "Dumbbell reverse lunge": "https://www.youtube.com/watch?v=Q2k3kYbtOcI",
+  "Farmers carry": "",
+  "Dead bug": "https://www.youtube.com/watch?v=bxn9FBrt4-A",
+};
+
+/* ==================== THE PLAN ====================
+   Each athlete's plan is a row in the "plans" table. data is the W array: weeks > days > sessions.
+   Don't reorder, add or remove exercises or sessions once they've been logged:
+   saved weights are stored by session ID and by each exercise's position. */
+
+let W=[],ALL=[],START=null,settings={},cur=0;   // filled by usePlan. cur is the week on screen, from 0
+let me=null,athlete=null,plan=null,plans=[];    // me: who is logged in. athlete: whose app is on screen
+const DN=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const dateOf=(w,d)=>new Date(START.getFullYear(),START.getMonth(),START.getDate()+w*7+d);
+const sid=(w,d,i)=>"w"+(w+1)+"-"+DN[d].toLowerCase()+"-"+i;
+const parseDay=s=>{const [y,m,d]=s.split("-");return new Date(+y,m-1,+d)};
+
+let today=new Date();today.setHours(0,0,0,0);
+const weekOf=t=>Math.min(W.length-1,Math.max(0,Math.floor(Math.round((t-START)/864e5)/7)));
+
+// The plan running now, or the next one if none has started
+const currentPlan=()=>[...plans].reverse().find(p=>parseDay(p.start_date)<=today)||plans[0]||null;
+
+function usePlan(p){
+  plan=p;settings=p.settings||{};START=parseDay(p.start_date);
+  W=structuredClone(p.data);
+  W.forEach((wk,w)=>wk.d.forEach((ss,d)=>ss.forEach((s,i)=>{s.id=sid(w,d,i);s.w=w})));
+  ALL=W.flatMap(wk=>wk.d.flat()).filter(s=>s.k!=="rest");
+  cur=weekOf(today);
+}
+
+/* ==================== STATE ==================== */
+
+let logs={};
+let drafts={};                            // typed but not saved, by field ID. Kept on the phone until saved
+let busy={};                            // sessions being saved right now
+let notice={};                          // last save message per session: {ok,text}
+
+const KIND={coach:"With JJ",strength:"Strength",run:"Run",class:"Class"};
+const isLogged=s=>!!(logs[s.id]&&logs[s.id].savedAt);
+const canLog=()=>me&&athlete&&me.id===athlete.id&&!!me.consent_at;
+const month=dt=>dt.toLocaleDateString("en-GB",{month:"short"});
+const dayName=dt=>DN[(dt.getDay()+6)%7]+" "+dt.getDate()+" "+month(dt);
+const weekDates=w=>{const a=dateOf(w,0),b=dateOf(w,6);return a.getDate()+(month(a)===month(b)?"":" "+month(a))+" to "+b.getDate()+" "+month(b)};
+const withKg=v=>/^\d+(\.\d+)?$/.test(v)?v+" kg":v;
+const runDist=s=>{const b=(s.blocks||[]).find(x=>x.t==="run");return b?b.dist:""};
+
+/* ==================== SESSION CARDS ==================== */
+
+const logItems=s=>s.blocks.flatMap(b=>["sets","station"].includes(b.t)?b.items:[]);
+const hasScore=s=>s.blocks.some(b=>["amrap","fortime","emom"].includes(b.t));
+
+// Where tapping a lift goes. Strength sessions only, and only if VIDS has a link for it.
+function vidURL(x,s){
+  const u=VIDS[x.n];
+  return s.k==="strength"&&u&&/^https:\/\//.test(u)?u:"";
+}
+
+// One exercise with its log box. i is its position in the session, which is how weights are stored.
+function exHTML(x,s,i){
+  const fid=s.id+"-w"+i,url=vidURL(x,s);
+  const name=url?`<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(x.n)}: watch on YouTube">${icon("play")}<span>${esc(x.n)}</span></a>`:`<label for="${fid}">${esc(x.n)}</label>`;
+  return `<div class="ex${x.ph==="notes"?" wide":""}">
+    <div>${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
+    <input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">
+  </div>`;
+}
+
+function blockHTML(b,s,first){
+  const h=b.h?`<h4>${esc(b.h)}</h4>`:"";
+  if(b.t==="note")return `<div class="blk">${h}<p class="note">${esc(b.text)}</p></div>`;
+  if(b.t==="steps")return `<div class="blk">${h}<ol class="steps">${b.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>`;
+  if(b.t==="run")return `<div class="blk runbox"><h4>${esc(b.kind)} run: ${esc(b.dist)}</h4><p class="note">${esc(b.target)}</p></div>`;
+  if(["sets","station"].includes(b.t))return `<div class="blk">${h}${b.items.map((x,i)=>exHTML(x,s,first+i)).join("")}</div>`;
+  if(["amrap","fortime","emom"].includes(b.t)){
+    const lab={amrap:"AMRAP",fortime:"For time",emom:"EMOM"}[b.t];
+    return `<div class="blk"><h4>${lab}${b.cap?" · "+esc(b.cap):""}</h4>${b.items.map(x=>`<div class="ex plain"><span>${esc(x.n)}</span><span class="r">${esc(x.s)}</span></div>`).join("")}
+    <div class="timer"><output id="${s.id}-clock">0:00</output><button class="btn2" data-timer="${s.id}" data-dir="${b.t==="amrap"?"down":"up"}" data-cap="${b.capS||0}">Start</button></div></div>`}
+  return "";
+}
+
+// Tap buttons for effort and niggles. The hidden input holds the value that gets saved.
+function pickHTML(fid,cls,label,from,to){
+  const btns=Array.from({length:to-from+1},(_,i)=>`<button type="button" data-pick="${fid}" data-v="${from+i}" aria-pressed="false">${from+i}</button>`).join("");
+  return `<p class="q" id="${fid}-l">${label}</p><div class="pick ${cls}" role="group" aria-labelledby="${fid}-l">${btns}</div><input type="hidden" id="${fid}">`;
+}
+
+function logHTML(s){
+  const id=s.id;
+  return `<div class="log"><h4>Log this session</h4>
+  ${hasScore(s)?`<label class="q" for="${id}-score">Score</label><input id="${id}-score" placeholder="rounds or time" autocomplete="off">`:""}
+  ${pickHTML(id+"-effort","effort","Effort out of 10",1,10)}
+  ${pickHTML(id+"-niggle","niggle","Niggles out of 10 (0 is none)",0,10)}
+  <p class="q"><label for="${id}-notes">Notes</label></p>
+  <textarea id="${id}-notes" placeholder="Anything JJ should know"></textarea>
+  <div class="save" id="${id}-save" data-state="idle"><button type="button" data-save="${id}"><i class="spin"></i>${icon("check")}<span>Save log</span></button><p class="msg" id="${id}-msg" role="status"></p></div>
+  <div class="up" id="${id}-up"><label class="upl"><i class="spin"></i>${icon("video")}<span>Upload a form video</span><input type="file" accept="video/*,image/*" data-up="${id}"></label><p class="msg" id="${id}-umsg" role="status"></p></div>
+  <div class="clips" id="${id}-clips"></div></div>`;
+}
+
+function sessHTML(s){
+  if(s.k==="rest")return `<p class="rest">${icon("rest")}<span>${esc(s.text)}</span></p>`;
+  let n=0;                                // running exercise position across blocks
+  const blocks=s.blocks.map(b=>{const h=blockHTML(b,s,n);if(["sets","station"].includes(b.t))n+=b.items.length;return h}).join("");
+  return `<details class="s ${s.k}" id="${s.id}"><summary>
+    <span class="tile">${icon(s.k)}</span>
+    <span class="st"><b>${esc(s.title)}</b><span>${KIND[s.k]}${s.when?" · "+esc(s.when):""}</span> <span class="done">${icon("check")}Logged</span><span class="unsaved">Not saved yet</span></span>
+    ${runDist(s)?`<span class="dist">${esc(runDist(s))}</span>`:""}${icon("chev","chev")}</summary>
+  <div class="body">${blocks}${logHTML(s)}</div></details>`;
+}
+
+/* ==================== PLAN TAB ==================== */
+
+// Yellow panel: today's sessions, or the first one coming up.
+function renderHero(){
+  const box=$("hero"),n=Math.round((today-START)/864e5);
+  const day=i=>W[Math.floor(i/7)].d[i%7];
+  let i=Math.max(0,n);
+  while(i<W.length*7&&day(i).every(s=>s.k==="rest"))i++;
+  box.hidden=n>=W.length*7;
+  if(box.hidden)return;
+  const rows=i<W.length*7?day(i).filter(s=>s.k!=="rest").map(s=>`<button data-go="${s.id}"><span class="tile">${icon(isLogged(s)?"check":s.k)}</span><span class="st"><b>${esc(s.title)}</b><span>${[runDist(s),s.when,isLogged(s)?"Logged":""].filter(Boolean).map(esc).join(" · ")}</span></span>${icon("go")}</button>`).join(""):"";
+  const head=(label,k)=>`<div class="when"><b>${label}</b><span>${dayName(dateOf(Math.floor(k/7),k%7))}</span></div>`;
+  const resting=n>=0&&i!==n;
+  box.innerHTML=`<svg class="lanes" viewBox="0 0 340 300" aria-hidden="true">${[0,22,44,66,88].map(k=>`<rect x="${10+k}" y="${10+k}" width="${420-2*k}" height="${280-2*k}" rx="${140-k}"/>`).join("")}</svg>`
+    +(resting?head("Today",n)+`<p class="restline">${esc(day(n)[0].text)}</p>`:"")
+    +(rows?head(n<0?"First session":resting?"Next up":"Today",i)+rows:"");
+}
+
+// Week buttons, day strip and "Logged" marks. Runs again whenever her logs change.
+function renderMarks(){
+  const count=w=>W[w].d.flat().filter(s=>s.k!=="rest");
+  $("weeks").innerHTML=W.map((wk,i)=>`<button aria-pressed="${i===cur}" data-w="${i}"><b>Week ${i+1}</b><span class="dates">${weekDates(i)}</span><span class="segs">${count(i).map(s=>`<i class="${isLogged(s)?"on":""}"></i>`).join("")}</span></button>`).join("");
+  $("strip").innerHTML=W[cur].d.map((ss,d)=>{
+    const dt=dateOf(cur,d),now=+dt===+today;
+    const what=ss.map(s=>s.k==="rest"?"rest":s.title+(isLogged(s)?", logged":"")).join(", ");
+    return `<button data-day="${d}" class="${now?"now":""}" aria-label="${esc(dayName(dt)+(now?", today":"")+": "+what)}"><span class="d">${DN[d]}</span><b>${dt.getDate()}</b><span class="kinds">${ss.map(s=>isLogged(s)?icon("check","on"):icon(s.k)).join("")}</span></button>`}).join("");
+  const all=count(cur);
+  $("wcount").textContent=all.filter(isLogged).length+" of "+all.length+" sessions logged";
+  all.forEach(s=>{const e=$(s.id);if(e)e.classList.toggle("logged",isLogged(s))});
+  renderHero();
+}
+
+function renderWeek(){
+  $("wtitle").textContent="Week "+(cur+1)+": "+W[cur].t;
+  $("wnote").textContent=W[cur].n;
+  $("days").innerHTML=W[cur].d.map((ss,d)=>{const dt=dateOf(cur,d);return `<div class="day" id="day-${d}"><div class="dn">${DN[d]}<small>${dt.getDate()} ${month(dt)}</small>${+dt===+today?`<span class="pill">Today</span>`:""}</div><div>${ss.map(sessHTML).join("")}</div></div>`}).join("");
+  refresh();
+  applyAccess();
+}
+
+// Put her saved logs and drafts on the week that's showing.
+function refresh(){
+  renderMarks();
+  W[cur].d.flat().forEach(s=>{if(s.k!=="rest")fill(s)});
+}
+
+/* ==================== LOG FORM ==================== */
+
+function fieldIds(s){const ids=logItems(s).map((x,i)=>s.id+"-w"+i);if(hasScore(s))ids.push(s.id+"-score");return ids.concat([s.id+"-effort",s.id+"-niggle",s.id+"-notes"])}
+
+function fill(s){
+  const L=logs[s.id];
+  fieldIds(s).forEach(fid=>{const e=$(fid);if(!e||e===document.activeElement)return;
+    if(fid in drafts)e.value=drafts[fid];
+    else if(L){const k=fid.slice(s.id.length+1);const v=k[0]==="w"&&/^w\d+$/.test(k)?(L.weights||{})[k.slice(1)]:L[k];e.value=v==null?"":String(v)}
+    paintPick(fid)});
+  // Strength: show what she lifted last time on the same session
+  if(s.k==="strength")logItems(s).forEach((x,i)=>{
+    const p=ALL.filter(o=>o.title===s.title&&o.w<s.w&&logs[o.id]&&logs[o.id].weights&&logs[o.id].weights[i]).pop();
+    $(s.id+"-p"+i).textContent=p?"Week "+(p.w+1)+": "+withKg(String(logs[p.id].weights[i])):""});
+  const box=$(s.id+"-clips"),clips=(L&&Array.isArray(L.clips)?L.clips:[]).filter(c=>c&&typeof c.id==="string");
+  const key=clips.map(c=>c.id).join();
+  if(box&&box.dataset.key!==key){           // only rebuild when clips change, so a playing video isn't cut off
+    box.dataset.key=key;box.replaceChildren();
+    clips.forEach(c=>box.append(clipEl(c)))}
+  showSaveState(s);
+}
+
+// One video or photo. The private link is fetched when the clip is drawn, and once more if it has expired.
+function clipEl(c){
+  const isImg=/^image\//.test(c.type||""),e=document.createElement(isImg?"img":"video"),wrap=document.createElement("div");
+  let tries=0;
+  const load=()=>Data.clipUrl(c.id).then(u=>{e.src=isImg?u:u+"#t=0.1"},()=>fail("Couldn't load this clip. Reopen the app to try again."));
+  const fail=t=>{const p=document.createElement("p");p.className="msg";p.textContent=t;wrap.replaceChildren(p)};
+  e.onerror=()=>{if(!e.getAttribute("src"))return;if(tries++)fail("This clip won't play in this browser. Try it on a phone.");else load()};
+  if(isImg)e.alt=String(c.name||"Form photo");else{e.controls=true;e.playsInline=true;e.preload="metadata"}
+  wrap.append(e);load();return wrap;
+}
+
+function paintPick(fid){
+  const v=$(fid).value;
+  document.querySelectorAll(`[data-pick="${fid}"]`).forEach(b=>{
+    b.setAttribute("aria-pressed",b.dataset.v===v);
+    b.classList.toggle("under",v!==""&&+b.dataset.v<+v)});
+}
+
+// idle, dirty (typed but not saved), saving, saved or error
+function showSaveState(s){
+  const box=$(s.id+"-save");if(!box)return;
+  const n=notice[s.id],dirty=fieldIds(s).some(f=>f in drafts);
+  let state="idle",text="";
+  if(busy[s.id]){state="saving"}
+  else if(n&&!n.ok){state="error";text=n.text}
+  else if(dirty){state="dirty";text="Not saved yet"}
+  else if(n){state="saved";text=n.text}
+  else if(isLogged(s)){const d=new Date(logs[s.id].savedAt);state="saved";text="Logged "+d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}
+  box.dataset.state=state;
+  box.querySelector("button span").textContent={saving:"Saving…",saved:"Saved"}[state]||"Save log";
+  $(s.id+"-msg").textContent=text;
+  $(s.id).classList.toggle("unsaved-work",dirty&&!busy[s.id]);
+}
+
+function applyAccess(){
+  // Coach view, or no consent yet: everything shows, nothing can be changed
+  const ok=canLog();
+  document.body.classList.toggle("can-upload",ok);document.body.classList.toggle("read-only",!ok);
+  document.querySelectorAll("#days input,#days textarea,#days [data-pick],#days [data-save]").forEach(e=>e.disabled=!ok);
+}
+
+// What to tell her when something doesn't save
+const problem=(e,other)=>({
+  offline:"No connection, so this isn't saved yet. What you typed is kept on this phone. Try again when you're back online.",
+  denied:"You can't save here yet. Let JJ know.",
+  loggedout:"You've been logged out. Log in again to save. What you typed is kept on this phone.",
+}[navigator.onLine===false?"offline":e&&e.kind]||other);
+
+async function save(id){
+  const s=ALL.find(x=>x.id===id);if(!s||busy[id]||!canLog())return;
+  const weights={};logItems(s).forEach((x,i)=>{const v=$(id+"-w"+i).value.trim().slice(0,60);if(v)weights[i]=v});
+  const num=e=>e.value===""?null:Number(e.value);
+  const doc={sid:id,week:s.w+1,title:s.title,weights,effort:num($(id+"-effort")),niggle:num($(id+"-niggle")),notes:$(id+"-notes").value.trim().slice(0,2000),savedAt:Date.now()};
+  if(hasScore(s))doc.score=$(id+"-score").value.trim().slice(0,40);
+  const sent={...drafts};                 // so anything typed while saving stays a draft
+  busy[id]=true;delete notice[id];showSaveState(s);
+  try{
+    logs[id]=await Data.saveLog(athlete.id,plan.id,doc);
+    fieldIds(s).forEach(f=>{if(drafts[f]===sent[f])delete drafts[f]});keepDrafts();
+    notice[id]={ok:true,text:"Saved. JJ can see it now."};
+  }catch(e){notice[id]={ok:false,text:problem(e,"Couldn't save just now. What you typed is kept on this phone. Try again in a minute.")}}
+  delete busy[id];refresh();
+}
+
+async function upload(id,file){
+  const s=ALL.find(x=>x.id===id);if(!s||!canLog())return;
+  const say=(t,on)=>{const m=$(id+"-umsg");if(m){m.textContent=t;$(id+"-up").classList.toggle("busy",!!on)}};
+  if(!/^(video|image)\//.test(file.type)){say("That file isn't a video or photo.");return}
+  if(file.size>Data.MAX_MB*1024*1024){say("That clip is over "+Data.MAX_MB+" MB. Trim it to the key set and try again.");return}
+  say("Uploading… keep the app open",true);
+  try{
+    logs[id]=await Data.upload(athlete.id,plan.id,s,file,p=>say("Uploading… "+p+"%. Keep the app open",true));
+    say("Uploaded. JJ will take a look.");refresh();
+  }catch(e){say(navigator.onLine===false?"The connection dropped, so the video didn't upload. Try again when you're back online.":"Upload didn't work. Try again, or try a shorter clip.")}
+}
+
+const timers={};
+function timer(btn){
+  const id=btn.dataset.timer,out=$(id+"-clock"),dir=btn.dataset.dir,cap=+btn.dataset.cap||0;
+  if(timers[id]){clearInterval(timers[id].h);delete timers[id];btn.textContent="Start";return}
+  const t0=Date.now();btn.textContent="Stop";
+  timers[id]={h:setInterval(()=>{let s=Math.floor((Date.now()-t0)/1000);if(dir==="down"&&cap)s=Math.max(0,cap-s);out.value=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(dir==="down"&&cap&&s===0){clearInterval(timers[id].h);delete timers[id];btn.textContent="Start"}},250)};
+}
+
+/* ==================== PROGRESS TAB ==================== */
+
+// Small helper: make an element with a class and plain text (never HTML)
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+
+function progress(){
+  // Runs: one column per week, one tile per run. Tap a tile to open it.
+  const runs=ALL.filter(s=>s.k==="run"||/5k time trial/.test(s.title));
+  const goal=settings.runGoal||runs.length;
+  $("p-runs-h").textContent=settings.runHeading||"Runs";$("p-goal").textContent=settings.runGoalText||"";
+  $("p-runs").textContent=Math.min(runs.filter(isLogged).length,goal);$("p-of").textContent="of "+goal;
+  $("p-grid").innerHTML=W.map((_,w)=>`<div class="col"><span class="wk">Week ${w+1}</span>${runs.filter(s=>s.w===w).map(s=>`<button data-go="${s.id}" class="${isLogged(s)?"on":""}" aria-label="Week ${w+1}, ${esc(s.title)} ${esc(runDist(s))}${isLogged(s)?", logged":""}">${icon(isLogged(s)?"check":"run")}${esc(runDist(s)||"5k trial")}</button>`).join("")}</div>`).join("");
+
+  // Baselines
+  const t=(sidv,i)=>{const L=logs[sidv];return L&&L.weights&&L.weights[i]?String(L.weights[i]):"–"};
+  const tests=settings.baselines||[],cols=settings.baselineCols||["First","Retest"];
+  $("p-base").hidden=!tests.length;$("p-col1").textContent=cols[0];$("p-col2").textContent=cols[1];
+  const rows=tests.map(b=>[b.test,t(b.sid,b.i)]);
+  $("p-tests").replaceChildren(...rows.map(r=>{const tr=el("tr");[r[0],r[1],"–"].forEach(v=>tr.append(el("td",v==="–"?"none":"",v)));return tr}));
+
+  // Latest weight per exercise, with a bar per week when every entry is a plain number
+  const lifts={};
+  ALL.filter(s=>s.k==="strength").forEach(s=>{const L=logs[s.id];if(!L||!L.weights)return;
+    logItems(s).forEach((x,i)=>{if(L.weights[i])(lifts[x.n]=lifts[x.n]||[]).push({v:String(L.weights[i]),w:s.w})})});
+  const names=Object.keys(lifts);
+  $("p-lnone").style.display=names.length?"none":"block";
+  $("p-lifts").replaceChildren(...names.map(n=>{
+    const list=lifts[n],last=list[list.length-1],row=el("div","lift");
+    const nums=list.map(o=>/^\d+(\.\d+)?\s*(kg)?$/i.test(o.v)?parseFloat(o.v):NaN),max=Math.max(...nums);
+    const bars=el("span","bars");bars.setAttribute("aria-hidden","true");
+    if(max>0)for(let w=0;w<W.length;w++){const k=list.findIndex(o=>o.w===w),b=el("i",k<0?"":list[k]===last?"last":"on");b.style.height=(k<0?0:nums[k]/max*100)+"%";bars.append(b)}
+    const v=el("span","v",withKg(last.v));v.append(el("small","","Week "+(last.w+1)));
+    row.append(el("span","n",n),bars,v);return row}));
+}
+
+/* ==================== TABS, TAPS AND RELOADS ==================== */
+
+function tab(name){
+  [["plan","t-plan","v-plan"],["ready","t-ready","v-ready"],["prog","t-prog","v-prog"]].forEach(([n,t,v])=>{$(t).setAttribute("aria-selected",n===name);$(v).style.display=n===name?"block":"none"});
+  if(name==="prog")progress();snap();
+}
+// Survives a refresh: the week and tab for this visit, and anything typed but not saved until it's saved
+const draftKey=()=>"rep-drafts:"+athlete.id+":"+plan.id;
+function snap(){sessionStorage.setItem("rep-view",JSON.stringify({plan:plan.id,cur,tab:document.querySelector("nav [aria-selected=true]").id}))}
+function keepDrafts(){
+  if(!canLog())return;
+  if(Object.keys(drafts).length)localStorage.setItem(draftKey(),JSON.stringify(drafts));else localStorage.removeItem(draftKey());
+}
+const stored=(box,key)=>{try{return JSON.parse(box.getItem(key))||{}}catch(e){return {}}};
+
+const glide=e=>e.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});
+function openSession(id){
+  const s=ALL.find(x=>x.id===id);if(!s)return;
+  if(cur!==s.w){cur=s.w;renderWeek()}
+  tab("plan");$(id).open=true;glide($(id));$(id).querySelector("summary").focus({preventScroll:true});
+}
+
+document.addEventListener("click",e=>{
+  const hit=a=>e.target.closest("["+a+"]");
+  const w=hit("data-w");if(w){cur=+w.dataset.w;renderWeek();snap();document.querySelector(`[data-w="${cur}"]`).focus({preventScroll:true});return}
+  const dy=hit("data-day");if(dy){glide($("day-"+dy.dataset.day));return}
+  const go=hit("data-go");if(go){openSession(go.dataset.go);return}
+  const pk=hit("data-pick");if(pk){         // tap again to clear
+    const i=$(pk.dataset.pick);i.value=i.value===pk.dataset.v?"":pk.dataset.v;paintPick(i.id);
+    i.dispatchEvent(new Event("input",{bubbles:true}));return}
+  const sv=hit("data-save");if(sv){save(sv.dataset.save);return}
+  const tm=hit("data-timer");if(tm){timer(tm);return}
+  const tb=e.target.closest("nav button");if(tb){tab({"t-plan":"plan","t-ready":"ready","t-prog":"prog"}[tb.id]);scrollTo(0,0)}
+});
+document.addEventListener("input",e=>{
+  if(!e.target.id||!/^w\d+-/.test(e.target.id))return;
+  drafts[e.target.id]=e.target.value;keepDrafts();
+  const s=ALL.find(x=>e.target.id.startsWith(x.id+"-"));
+  if(s){delete notice[s.id];showSaveState(s)}
+});
+document.addEventListener("change",e=>{const u=e.target.closest("[data-up]");if(u&&u.files[0]){upload(u.dataset.up,u.files[0]);u.value=""}});
+
+// Coming back to the app: move the "today" marker, and pick up anything new
+let checkedAt=0;
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden||!plan||$("screen-app").hidden)return;
+  const t=new Date();t.setHours(0,0,0,0);
+  if(+t!==+today){if(cur===weekOf(today))cur=weekOf(t);today=t;renderWeek()}
+  if(Date.now()-checkedAt>30000)loadLogs().catch(()=>{});
+});
+
+/* ==================== OPENING THE APP ==================== */
+
+// Only one of these shows at a time: loading, login, consent, coach, app
+function show(name){
+  ["loading","login","consent","coach","app"].forEach(n=>$("screen-"+n).hidden=n!==name);
+  scrollTo(0,0);
+}
+function loadingText(t,retry){$("loadmsg").textContent=t;$("retry").hidden=!retry;$("loadspin").hidden=!!retry;show("loading")}
+
+async function boot(){
+  if(!Data.ready){loadingText("This app isn't connected yet. Add the Supabase details to config.js.");$("loadspin").hidden=true;return}
+  loadingText("Loading…");
+  try{
+    const id=await Data.userId();
+    if(!id){show("login");return}
+    me=await Data.profile(id);
+    if(!me){loadingText("You're logged in, but your training isn't set up yet. Let JJ know.",true);$("loadlogout").hidden=false;return}
+    if(me.role==="coach")await openCoach();
+    else if(!me.consent_at)show("consent");
+    else await openAthlete(me);
+  }catch(e){
+    if(e.kind==="loggedout"){await Data.logOut();show("login");return}
+    loadingText(e.kind==="offline"||navigator.onLine===false?"Can't connect. Check your signal and try again.":"Something went wrong. Try again in a minute.",true);
+  }
+}
+
+async function loadLogs(){
+  const who=athlete.id,which=plan.id,got=await Data.logs(who,which);
+  if(!athlete||athlete.id!==who||plan.id!==which)return;      // moved on while it was loading
+  Object.keys(busy).forEach(id=>{if(logs[id])got[id]=logs[id]}); // don't undo a save in progress
+  logs=got;checkedAt=Date.now();refresh();
+  if($("v-prog").style.display==="block")progress();
+}
+
+async function openAthlete(p){
+  loadingText("Loading…");
+  athlete=p;plans=await Data.plans(p.id);
+  const coach=me.role==="coach";
+  $("who").textContent=p.name+"'s training";document.title=p.name+"'s training";
+  $("coachbar").hidden=!coach;
+  $("coachmsg").textContent=coach?"You can look, but only "+p.name+" can log.":"";
+  $("danger").hidden=!coach;$("delname").value="";$("delmsg").textContent="";$("delwho").textContent=p.name;
+  $("noconsent").hidden=coach||!!me.consent_at;
+  if(!plans.length){
+    if(coach){show("coach");$("coachlist-msg").textContent=p.name+" doesn't have a plan yet.";return}
+    loadingText("Your plan isn't here yet. JJ is still putting it together.",true);$("loadlogout").hidden=false;return;
+  }
+  const seen=stored(sessionStorage,"rep-view");
+  await openPlan(plans.find(x=>x.id===seen.plan)||currentPlan(),seen);
+}
+
+async function openPlan(p,seen={}){
+  usePlan(p);
+  logs={};busy={};notice={};drafts=canLog()?stored(localStorage,draftKey()):{};
+  if(seen.plan===p.id&&W[seen.cur])cur=seen.cur;
+  $("intro").textContent=settings.intro||"";$("intro").hidden=!settings.intro;
+  $("blockpick").hidden=plans.length<2;
+  $("blocks").replaceChildren(...plans.map(x=>{const o=el("option","",x.block);o.value=x.id;o.selected=x.id===p.id;return o}));
+  await loadLogs0();
+  show("app");
+  tab(seen.plan===p.id&&seen.tab==="t-prog"?"prog":seen.plan===p.id&&seen.tab==="t-ready"?"ready":"plan");
+}
+// First load: draw the week, then put her logs on it
+async function loadLogs0(){logs=await Data.logs(athlete.id,plan.id);checkedAt=Date.now();renderWeek()}
+
+/* ==================== LOGIN ==================== */
+
+let email="",sentAt=0;
+async function sendCode(){
+  const b=$("sendcode"),m=$("loginmsg");
+  b.disabled=true;m.textContent="Sending…";
+  try{
+    await Data.sendCode(email);
+    sentAt=Date.now();m.textContent="";$("codefor").textContent=email;
+    $("emailform").hidden=true;$("codeform").hidden=false;$("codemsg").textContent="";$("code").value="";$("code").focus();
+  }catch(e){
+    m.textContent=navigator.onLine===false||/fetch|network|load failed/i.test(e.message)?"No connection. Check your signal and try again."
+      :e.status===429?"That's a lot of codes. Wait a minute, then try again."
+      :/signups? not allowed|not found/i.test(e.message)||e.code==="otp_disabled"?"That email isn't set up yet. Use the one you gave JJ, or ask JJ to add you."
+      :"The code couldn't be sent. Try again in a minute, or let JJ know.";
+  }
+  b.disabled=false;
+}
+$("emailform").addEventListener("submit",e=>{e.preventDefault();email=$("email").value.trim().toLowerCase();if(email)sendCode()});
+$("codeform").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const code=$("code").value.replace(/\D/g,""),m=$("codemsg"),b=$("checkcode");
+  if(code.length!==6){m.textContent="The code is 6 digits.";return}
+  if(b.disabled)return;
+  b.disabled=true;m.textContent="Checking…";
+  try{await Data.verifyCode(email,code);m.textContent="";$("codeform").hidden=true;$("emailform").hidden=false;await boot()}
+  catch(x){m.textContent=navigator.onLine===false||/fetch|network|load failed/i.test(x.message)?"No connection. Check your signal and try again.":"That code didn't work. Check it, or get a new one."}
+  b.disabled=false;
+});
+$("code").addEventListener("input",()=>{if($("code").value.replace(/\D/g,"").length===6)$("codeform").requestSubmit()});
+$("newcode").addEventListener("click",async()=>{
+  const wait=60-Math.floor((Date.now()-sentAt)/1000);
+  if(wait>0){$("codemsg").textContent="You can get a new code in "+wait+" seconds.";return}
+  $("codemsg").textContent="Sending…";await sendCode();if($("loginmsg").textContent)$("codemsg").textContent=$("loginmsg").textContent;else $("codemsg").textContent="New code sent.";
+});
+$("otheremail").addEventListener("click",()=>{$("codeform").hidden=true;$("emailform").hidden=false;$("email").focus()});
+
+// Logging out clears anything unsaved from this phone, so it asks first if there is any
+document.querySelectorAll("[data-logout]").forEach(b=>b.addEventListener("click",async()=>{
+  const keys=Object.keys(localStorage).filter(k=>k.startsWith("rep-drafts:"));
+  if(keys.length&&!b.dataset.sure){b.dataset.sure=1;b.textContent="You have unsaved notes. Log out and lose them?";return}
+  delete b.dataset.sure;b.textContent="Log out";
+  keys.forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem("rep-view");
+  await Data.logOut();location.reload();
+}));
+$("retry").addEventListener("click",boot);
+
+/* ==================== CONSENT ==================== */
+
+$("agree").addEventListener("change",()=>{$("start").disabled=!$("agree").checked});
+$("start").addEventListener("click",async()=>{
+  const b=$("start");b.disabled=true;$("consentmsg").textContent="Saving…";
+  try{me.consent_at=await Data.giveConsent();$("consentmsg").textContent="";await openAthlete(me)}
+  catch(e){if($("screen-consent").hidden)show("consent");b.disabled=false;$("consentmsg").textContent=problem(e,"That didn't save. Try again in a minute.").replace(" What you typed is kept on this phone.","")}
+});
+$("later").addEventListener("click",()=>openAthlete(me).catch(boot));
+$("consentnow").addEventListener("click",()=>show("consent"));
+
+/* ==================== COACH VIEW ==================== */
+
+async function openCoach(){
+  loadingText("Loading…");
+  athlete=plan=null;document.title="REPutation training";sessionStorage.removeItem("rep-view");
+  const people=await Data.athletes();
+  $("athletes").replaceChildren(...people.map(p=>{
+    const b=el("button","person"),t=el("span","st");b.type="button";
+    t.append(el("b","",p.name));
+    const L=p.last;
+    t.append(el("span","",!p.consent_at?"Hasn't agreed to the privacy notice yet":!L?"Nothing logged yet"
+      :L.title+", "+dayName(new Date(L.saved_at))));
+    if(L)t.append(el("span","nums","Effort "+(L.effort??"–")+" · Niggles "+(L.niggle??"–")));
+    b.append(t);b.insertAdjacentHTML("beforeend",icon("go"));
+    b.addEventListener("click",()=>openAthlete(p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open "+p.name+". Try again."}));
+    return b}));
+  $("coachlist-msg").textContent=people.length?"":"No athletes yet.";
+  show("coach");
+}
+$("back").addEventListener("click",()=>openCoach().catch(boot));
+$("blocks").addEventListener("change",()=>openPlan(plans.find(p=>p.id===$("blocks").value)).catch(()=>loadingText("Can't connect. Check your signal and try again.",true)));
+
+$("delname").addEventListener("input",()=>{$("delgo").disabled=$("delname").value.trim()!==athlete.name});
+$("delgo").addEventListener("click",async()=>{
+  const p=athlete,b=$("delgo");if($("delname").value.trim()!==p.name)return;
+  b.disabled=true;$("delmsg").textContent="Deleting…";
+  try{await Data.deleteAthlete(p.id);await openCoach();$("coachlist-msg").textContent=p.name+"'s login, plan, logs and videos have been deleted."}
+  catch(e){b.disabled=false;$("delmsg").textContent="Not finished: "+e.message+". Nothing is lost by trying again."}
+});
+
+/* ==================== START ==================== */
+
+// On an iPhone the home-screen app keeps its own login, so it's best to add it before logging in
+$("installtip").hidden=!(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone);
+if(Data.ready)Data.onLoggedOut(()=>{if($("screen-login").hidden){me=athlete=plan=null;show("login")}});
+boot();

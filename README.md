@@ -1,0 +1,62 @@
+# REPutation training app
+
+Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on GitHub Pages, with Supabase for logins, data and videos. No build step: edit a file, commit it, and the site updates in a few minutes.
+
+**This repo is public.** Never put these in it: an athlete's name, email or plan, or any key that starts `sb_secret_`.
+
+| File | What it's for |
+|---|---|
+| `index.html` | The screens |
+| `styles.css` | The look. Change the yellow with `--yellow` at the top |
+| `app.js` | How the app works. Lift videos are in `VIDS` near the top |
+| `data.js` | Everything that talks to Supabase |
+| `config.js` | The Supabase address and publishable key |
+| `privacy.html` | Privacy notice |
+| `supabase/schema.sql` | Tables and security rules. Run once |
+| `supabase/login-email.html` | Wording of the login code email |
+| `tests/security-test.ps1` | Proves athletes can't see each other's data |
+
+## First-time setup
+
+### 1. Supabase project
+1. Create a project at supabase.com. Region: **West Europe (London)**. Save the database password in your password manager.
+2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run.
+3. **Authentication > Sign In / Providers**: turn **off** "Allow new users to sign up". Under Email, set the code length to **6**.
+4. **Settings > API Keys**: copy the project address and the **publishable** key into `config.js`.
+
+### 2. Email
+In Private Email, create the mailbox and an app password for it. Then in Supabase, **Authentication > Emails**:
+
+| SMTP setting | Value |
+|---|---|
+| Sender email | the mailbox, like `jamie@reputationcoaching.co.uk` |
+| Sender name | `REPutation Hybrid Coaching` |
+| Host | `mail.privateemail.com` |
+| Port | `465` |
+| Username | the full email address |
+| Password | the app password |
+
+In the email templates, open **Magic link or OTP**. Subject: `Your REPutation login code`. Body: paste `supabase/login-email.html`.
+
+### 3. Website
+1. Create a public repo and upload everything in this folder.
+2. **Settings > Pages**: deploy from the `main` branch, root folder. Custom domain: `app.reputationcoaching.co.uk`.
+3. In Namecheap, **Domain List > Manage > Advanced DNS > Add New Record**: type `CNAME Record`, host `app`, value `jamiejones2766.github.io`, TTL Automatic.
+4. When GitHub shows the domain as checked, tick **Enforce HTTPS**.
+
+### 4. Security test (before any real data)
+1. **Authentication > Users > Add user**: make two test users with passwords, with Auto Confirm User ticked.
+2. Give them the names `Test A` and `Test B`, and a plan each.
+3. In PowerShell, in this folder: `powershell -ExecutionPolicy Bypass -File tests\security-test.ps1`
+4. Every line should say PASS. Run it again whenever the database rules change.
+
+## Adding an athlete
+1. **Authentication > Users > Add user**: their email, any long random password (they'll never use it), Auto Confirm User ticked.
+2. In the SQL Editor: `select private.add_person('their@email.com', 'Their name');`
+3. Add their plan with `private.add_plan`: email, block name, start date (a Monday), settings, plan. Copy the last athlete's private SQL file and change it.
+4. Ask them to open the site on their phone, add it to the home screen, then log in from the icon.
+
+A new block is a new `add_plan` with a new start date. The app switches to it on that day, and older blocks stay in a "Training block" menu. Running `add_plan` again with the **same** start date replaces that plan and keeps its logs, so don't reorder exercises in sessions they've already logged.
+
+## Deleting an athlete
+Coach view > open the athlete > scroll to the bottom > type their name > **Delete everything**. This removes their login, plan, logs and videos for good.

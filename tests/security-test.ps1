@@ -1,0 +1,119 @@
+# Proves, through the live API, that one athlete can't reach another's data.
+# Needs two TEST athletes that have passwords and plans (see README). Never use real athletes.
+# It adds one log and one small file for each test athlete. Delete both athletes in the coach view afterwards.
+#
+# Run from the project folder:   powershell -ExecutionPolicy Bypass -File tests\security-test.ps1
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$config = Get-Content "$PSScriptRoot\..\config.js" -Raw
+$url = [regex]::Match($config, 'supabaseUrl:\s*"([^"]+)"').Groups[1].Value
+$key = [regex]::Match($config, 'supabaseKey:\s*"([^"]+)"').Groups[1].Value
+if (-not $url -or -not $key) { throw 'Fill in config.js first.' }
+if ($key -like 'sb_secret_*') { throw 'config.js holds the SECRET key. Remove it, and replace that key in Supabase now.' }
+
+$script:failed = 0; $script:count = 0
+function Test-That($name, $ok, $detail) {
+  $script:count++
+  if ($ok) { Write-Host "PASS  $name" -ForegroundColor Green }
+  else { $script:failed++; Write-Host "FAIL  $name   $detail" -ForegroundColor Red }
+}
+# Calls the API and returns the status and body, without stopping on refusals. A failed connection does stop.
+function Invoke-Api($method, $path, $token, $body, $headers = @{}, $type = 'application/json') {
+  $h = @{ apikey = $key } + $headers
+  if ($token) { $h.Authorization = "Bearer $token" }
+  $args1 = @{ Method = $method; Uri = "$url$path"; Headers = $h; UseBasicParsing = $true; TimeoutSec = 30 }
+  if ($null -ne $body) { $args1.Body = $body; $args1.ContentType = $type }
+  try { $r = Invoke-WebRequest @args1; $status = [int]$r.StatusCode; $text = "$($r.Content)" }
+  catch {
+    if (-not $_.Exception.Response) { throw }
+    $status = [int]$_.Exception.Response.StatusCode
+    $text = "$($_.ErrorDetails.Message)"
+  }
+  [pscustomobject]@{ Status = $status; Text = $text; Ok = ($status -ge 200 -and $status -lt 300) }
+}
+function Get-Rows($r) { if (-not $r.Ok -or -not $r.Text) { return ,@() }; $j = $r.Text | ConvertFrom-Json; ,@($j | Where-Object { $_ }) }
+
+function Connect-Athlete($label) {
+  $email = Read-Host "$label email"
+  $secret = Read-Host "$label password" -AsSecureString
+  $plain = (New-Object Net.NetworkCredential('', $secret)).Password
+  $r = Invoke-Api POST '/auth/v1/token?grant_type=password' $null (@{ email = $email; password = $plain } | ConvertTo-Json)
+  if (-not $r.Ok) { throw "$label couldn't log in: $($r.Text)" }
+  $j = $r.Text | ConvertFrom-Json
+  [pscustomobject]@{ Id = $j.user.id; Token = $j.access_token; Plan = $null; File = $null }
+}
+$a = Connect-Athlete 'Test athlete A'
+$b = Connect-Athlete 'Test athlete B'
+if ($a.Id -eq $b.Id) { throw 'Use two different test athletes.' }
+
+$sid = 'w1-wed-1'
+function New-Log($athlete, $plan) { @{ athlete_id = $athlete; plan_id = $plan; sid = $sid; week = 1; title = 'Security test'; weights = @{ '0' = '1' }; niggle = 0; saved_at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json }
+$merge = @{ Prefer = 'resolution=merge-duplicates,return=representation' }
+$upsert = '/rest/v1/logs?on_conflict=athlete_id,plan_id,sid'
+
+Write-Host "`nEach athlete can use their own data (so the empty answers further down mean something)"
+foreach ($who in $a, $b) {
+  $profile = Get-Rows (Invoke-Api GET "/rest/v1/profiles?id=eq.$($who.Id)" $who.Token)
+  if ($profile.Count -ne 1 -or $profile[0].role -ne 'athlete' -or $profile[0].name -notlike 'Test*') { throw 'Both logins must be athletes named Test A and Test B. Stopping, so no real data is touched.' }
+  $null = Invoke-Api POST '/rest/v1/rpc/give_consent' $who.Token '{}'
+  $plans = Get-Rows (Invoke-Api GET '/rest/v1/plans?select=id,athlete_id' $who.Token)
+  Test-That 'sees exactly their own plan' ($plans.Count -eq 1 -and $plans[0].athlete_id -eq $who.Id) "$($plans.Count) plans"
+  if ($plans.Count -lt 1) { throw 'Test athletes need plans. Run 3-test-athletes.sql.' }
+  $who.Plan = $plans[0].id
+  $r = Invoke-Api POST $upsert $who.Token (New-Log $who.Id $who.Plan) $merge
+  Test-That 'can save a log' $r.Ok "$($r.Status) $($r.Text)"
+  $who.File = "$($who.Id)/$sid/security-test-$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()).png"
+  $r = Invoke-Api POST "/storage/v1/object/form-videos/$($who.File)" $who.Token ([byte[]](137,80,78,71,13,10,26,10)) @{} 'image/png'
+  Test-That 'can upload a file' $r.Ok "$($r.Status) $($r.Text)"
+  $r = Invoke-Api POST "/storage/v1/object/sign/form-videos/$($who.File)" $who.Token '{"expiresIn":60}'
+  Test-That 'can get a link to their own file' $r.Ok "$($r.Status) $($r.Text)"
+}
+
+Write-Host "`nAthlete A can't reach athlete B"
+foreach ($t in @('profiles', 'id'), @('plans', 'athlete_id'), @('logs', 'athlete_id')) {
+  $r = Invoke-Api GET "/rest/v1/$($t[0])?$($t[1])=eq.$($b.Id)" $a.Token
+  Test-That "asking for B's $($t[0]) returns nothing" ($r.Ok -and (Get-Rows $r).Count -eq 0) $r.Text
+  $r = Invoke-Api GET "/rest/v1/$($t[0])?select=$($t[1])" $a.Token
+  $others = @((Get-Rows $r) | Where-Object { $_.($t[1]) -ne $a.Id })
+  Test-That "listing all $($t[0]) shows only A's" ($r.Ok -and (Get-Rows $r).Count -ge 1 -and $others.Count -eq 0) $r.Text
+}
+$r = Invoke-Api GET "/storage/v1/object/authenticated/form-videos/$($b.File)" $a.Token
+Test-That "can't download B's file" (-not $r.Ok) $r.Status
+$r = Invoke-Api POST "/storage/v1/object/sign/form-videos/$($b.File)" $a.Token '{"expiresIn":60}'
+Test-That "can't get a link to B's file" (-not $r.Ok) $r.Status
+$r = Invoke-Api POST '/storage/v1/object/list/form-videos' $a.Token (@{ prefix = "$($b.Id)/$sid"; limit = 100 } | ConvertTo-Json)
+Test-That "can't list B's files" ((Get-Rows $r).Count -eq 0) $r.Text
+$r = Invoke-Api POST "/storage/v1/object/form-videos/$($b.Id)/$sid/intruder.png" $a.Token ([byte[]](137,80,78,71)) @{} 'image/png'
+Test-That "can't upload into B's folder" (-not $r.Ok) $r.Status
+
+Write-Host "`nAthlete A can't change what isn't theirs"
+$r = Invoke-Api POST $upsert $a.Token (New-Log $b.Id $b.Plan) $merge
+Test-That "can't write a log as B" (-not $r.Ok) $r.Status
+$r = Invoke-Api PATCH "/rest/v1/logs?athlete_id=eq.$($b.Id)" $a.Token '{"notes":"intruder"}' @{ Prefer = 'return=representation' }
+Test-That "can't edit B's log" ((Get-Rows $r).Count -eq 0) $r.Text
+$r = Invoke-Api PATCH "/rest/v1/profiles?id=eq.$($a.Id)" $a.Token '{"role":"coach"}'
+Test-That "can't become a coach" (-not $r.Ok) $r.Status
+$r = Invoke-Api PATCH "/rest/v1/plans?id=eq.$($a.Plan)" $a.Token '{"block":"intruder"}'
+Test-That "can't change a plan" (-not $r.Ok) $r.Status
+$r = Invoke-Api POST '/rest/v1/rpc/delete_athlete' $a.Token (@{ target = $b.Id } | ConvertTo-Json)
+Test-That "can't delete B" (-not $r.Ok) $r.Status
+
+Write-Host "`nSomeone who isn't logged in gets nothing"
+foreach ($t in 'profiles', 'plans', 'logs') {
+  $r = Invoke-Api GET "/rest/v1/$t" $null
+  Test-That "$t refused" (-not $r.Ok) "$($r.Status) $($r.Text)"
+}
+foreach ($kind in 'public', 'authenticated') {
+  $r = Invoke-Api GET "/storage/v1/object/$kind/form-videos/$($b.File)" $null
+  Test-That "file refused ($kind address)" (-not $r.Ok) $r.Status
+}
+$r = Invoke-Api POST '/auth/v1/signup' $null (@{ email = "nobody-$(Get-Random)@example.com"; password = [guid]::NewGuid().ToString() } | ConvertTo-Json)
+Test-That "strangers can't sign themselves up" (-not $r.Ok) 'Turn off "Allow new users to sign up" in Supabase'
+
+Write-Host "`nB's data is unharmed"
+$rows = Get-Rows (Invoke-Api GET "/rest/v1/logs?select=notes" $b.Token)
+Test-That "B's log is unchanged" ($rows.Count -ge 1 -and @($rows | Where-Object { $_.notes -eq 'intruder' }).Count -eq 0) ''
+
+if ($script:failed) { Write-Host "`n$($script:failed) of $($script:count) FAILED. Don't put real data in until these are fixed." -ForegroundColor Red; exit 1 }
+Write-Host "`nAll $($script:count) checks passed." -ForegroundColor Green

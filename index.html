@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>REPutation training</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Training plans and session logs for REPutation Hybrid Coaching athletes.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111111">
+<!-- Only lets the page load code, data and videos from the places listed here -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.supabase.co; media-src https://*.supabase.co; connect-src https://*.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'self'">
+<meta property="og:type" content="website">
+<meta property="og:title" content="REPutation training">
+<meta property="og:description" content="Your training plan and session logs, from REPutation Hybrid Coaching.">
+<meta property="og:url" content="https://app.reputationcoaching.co.uk/">
+<meta property="og:image" content="https://app.reputationcoaching.co.uk/thumb.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="REPutation">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+
+<!-- Icons: use one with <svg class="ic"><use href="#i-run"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-coach" viewBox="0 0 24 24"><circle cx="8.5" cy="14.5" r="5.5"/><path d="M8.5 9H21v4.5h-7.1M8.5 14.5h.01M12 5V3M16 5.5 17 4M8 5.5 7 4"/></symbol>
+  <symbol id="i-strength" viewBox="0 0 24 24"><path d="M2.5 10v4M6 6.5v11M18 6.5v11M21.5 10v4M6 12h12"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="15.5" cy="4" r="1.8"/><path d="M6.5 10.5 9.5 7.5l4 .8-3 5.7 4 2.7-1 4.8M10.3 14.2 8.5 17.5H4M13.5 8.3l2 3.2H19"/></symbol>
+  <symbol id="i-class" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2c2.2.9 3.5 3 3.5 5.8"/></symbol>
+  <symbol id="i-rest" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V6M16 2.8V6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5C5 15.8 2.8 12.5 2.8 9a4.7 4.7 0 0 1 9.2-1.5A4.7 4.7 0 0 1 21.2 9c0 3.5-2.2 6.8-9.2 11.5z"/><path d="M6.5 11.5H10l1.5-2.5 2 4.5 1.2-2h2.8"/></symbol>
+  <symbol id="i-prog" viewBox="0 0 24 24"><path d="M4 20v-6M10 20V9M16 20v-8M22 20V4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 11 6-3.5v9l-6-3.5"/></symbol>
+</svg>
+
+<div class="screen" id="screen-loading"><div class="in narrow">
+<img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
+<i class="spin" id="loadspin"></i>
+<p id="loadmsg" role="status">Loading…</p>
+<button type="button" class="btn2" id="retry" hidden>Try again</button>
+<button type="button" class="link" id="loadlogout" data-logout hidden>Log out</button>
+</div></div>
+
+<div class="screen" id="screen-login" hidden><div class="in narrow">
+<img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
+<h1>Log in</h1>
+<form id="emailform">
+<p class="tip" id="installtip" hidden>First time on this iPhone? Tap Share, then Add to Home Screen. Open the app from its icon and log in there, so you stay logged in.</p>
+<p><label class="field" for="email">Your email</label>
+<input id="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required></p>
+<button class="main" id="sendcode">Email me a code</button>
+<p class="msg" id="loginmsg" role="status"></p>
+</form>
+<form id="codeform" hidden>
+<p>We've sent a 6-digit code to <b id="codefor"></b>. It can take a minute, so check junk too.</p>
+<p><label class="field" for="code">Your code</label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></p>
+<button class="main" id="checkcode">Log in</button>
+<p class="msg" id="codemsg" role="status"></p>
+<p><button type="button" class="link" id="newcode">Send a new code</button><button type="button" class="link" id="otheremail">Use a different email</button></p>
+</form>
+<p><a class="link" href="privacy.html">Privacy notice</a></p>
+</div></div>
+
+<div class="screen" id="screen-consent" hidden><div class="in narrow">
+<img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
+<h1>Welcome</h1>
+<p>This is where you'll find your training and log each session, so JJ can see how it's going and adjust your plan.</p>
+<p>What you log includes health information: effort, niggles, your notes and any form videos. Only you and JJ can see it. You can change your mind at any time and ask JJ to delete it.</p>
+<p><a class="link" href="privacy.html" target="_blank" rel="noopener">Read the privacy notice</a></p>
+<label class="tick"><input type="checkbox" id="agree"><span>I've read the privacy notice, and I agree to REPutation Hybrid Coaching storing and using my health information to coach me.</span></label>
+<button type="button" class="main" id="start" disabled>Start training</button>
+<p class="msg" id="consentmsg" role="status"></p>
+<p><button type="button" class="link" id="later">Not now, just show my plan</button></p>
+</div></div>
+
+<div class="screen" id="screen-coach" hidden><div class="in">
+<img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
+<h1>Your athletes</h1>
+<p class="msg" id="coachlist-msg" role="status"></p>
+<div id="athletes"></div>
+<p><button type="button" class="link" data-logout>Log out</button></p>
+</div></div>
+
+<div id="screen-app" hidden>
+<header><div class="in">
+<div id="coachbar" hidden><button type="button" id="back" class="btn2">All athletes</button><span id="coachmsg"></span></div>
+<img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
+<h1 id="who"></h1>
+<label id="blockpick" hidden>Training block <select id="blocks"></select></label>
+<nav role="tablist" aria-label="Sections">
+<button role="tab" id="t-plan" aria-controls="v-plan" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-plan"/></svg>Plan</button>
+<button role="tab" id="t-ready" aria-controls="v-ready" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>Readiness</button>
+<button role="tab" id="t-prog" aria-controls="v-prog" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-prog"/></svg>Progress</button>
+</nav>
+<p id="noconsent" hidden>You can read your plan, but you can't log yet. <button type="button" class="link" id="consentnow">Read the privacy notice and agree</button></p>
+</div></header>
+
+<main>
+<section class="in tab" id="v-plan">
+<p class="sub" id="intro"></p>
+<div id="hero" hidden></div>
+<div id="weeks"></div>
+<div class="whead">
+<h2 id="wtitle"></h2>
+<p id="wnote"></p>
+<p id="wcount"></p>
+</div>
+<div id="strip"></div>
+<div id="days"></div>
+</section>
+
+<section class="in tab" id="v-ready">
+<h2>Readiness</h2>
+<div class="cards"><div class="card">
+<svg class="watch" viewBox="0 0 150 190" aria-hidden="true">
+  <path d="M48 48 53 2h44l5 46M48 142l5 46h44l5-46" fill="#2d2d2d"/>
+  <path d="M97 2h-8l4 46h9zM97 188h-8l4-46h9z" fill="#222"/>
+  <rect x="128" y="76" width="8" height="14" rx="3" fill="#777"/><rect x="128" y="100" width="8" height="14" rx="3" fill="#777"/>
+  <circle cx="75" cy="95" r="57" fill="#555"/><circle cx="75" cy="95" r="51" fill="#0b0b0b"/>
+  <circle cx="75" cy="95" r="42" fill="none" stroke="#333" stroke-width="7"/>
+  <path d="M75 53a42 42 0 0 1 36.4 63" fill="none" stroke="var(--yellow)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M88 101a17 17 0 1 1-19-23 14 14 0 0 0 19 23z" fill="#fff"/>
+</svg>
+<div>
+<h3>Coming in week 2</h3>
+<p>Once your Garmin has a couple of weeks of overnight data, this tab shows your sleep, resting heart rate and recovery against your own normal, with a simple call each day: train as planned, go easy, or rest.</p>
+<p>Wear the Garmin to bed so there's something to show.</p>
+<div class="soon">
+<div><svg class="ic" aria-hidden="true"><use href="#i-rest"/></svg>Sleep</div>
+<div><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>Resting heart rate</div>
+<div><svg class="ic" aria-hidden="true"><use href="#i-prog"/></svg>Recovery</div>
+</div>
+</div>
+</div></div>
+</section>
+
+<section class="in tab" id="v-prog">
+<h2>Progress</h2>
+<div class="cards">
+<div class="card"><h3 id="p-runs-h"></h3><div class="big"><span id="p-runs">0</span> <small id="p-of"></small></div><div id="p-grid"></div><p id="p-goal"></p></div>
+<div class="card" id="p-base"><h3>Baselines</h3><table><thead><tr><th>Test</th><th id="p-col1"></th><th id="p-col2"></th></tr></thead><tbody id="p-tests"></tbody></table></div>
+<div class="card full"><h3>Strength: latest weights</h3><div id="p-lifts"></div><p id="p-lnone">Log your first strength session and your weights show here.</p></div>
+</div>
+</section>
+</main>
+<footer class="in foot">
+<div id="danger" hidden>
+<h3>Delete this athlete</h3>
+<p>When someone leaves, this permanently deletes their login, plan, logs and videos. It can't be undone. To confirm, type <b id="delwho"></b> below.</p>
+<label class="field" for="delname">Athlete's name</label>
+<input id="delname" autocomplete="off">
+<button type="button" class="btn2" id="delgo" disabled>Delete everything</button>
+<p class="msg" id="delmsg" role="status"></p>
+</div>
+<a class="link" href="privacy.html">Privacy notice</a>
+<button type="button" class="link" data-logout>Log out</button>
+</footer>
+</div>
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js" integrity="sha384-UlHjK3F7TCQCEUpnoa1ohMbP2oaWB3Aypv4gMo511vaZ86uUZ0Zv7UzZ0J1zRUT1" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

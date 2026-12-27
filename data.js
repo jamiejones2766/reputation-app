@@ -1,0 +1,132 @@
+/* Everything that talks to Supabase lives in this file.
+   The rest of the app only uses the functions on Data. */
+
+const Data = (() => {
+  const BUCKET = "form-videos";
+  const MAX_MB = 50;                         // Supabase free plan limit per file
+  const client = CONFIG.supabaseUrl && CONFIG.supabaseKey
+    ? supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      })
+    : null;
+
+  // Give up on a request after 20 seconds, so "Saving…" never hangs on bad signal
+  const limit = () => { const c = new AbortController(); setTimeout(() => c.abort(), 20000); return c.signal; };
+
+  // Supabase returns {data, error}. Turn errors into exceptions with a simple kind:
+  // offline, denied, loggedout or other
+  function check({ data, error, status }) {
+    if (!error) return data;
+    const e = new Error(error.message || "Something went wrong");
+    if (error.code === "42501" || status === 403) e.kind = "denied";
+    else if (status === 401 || error.code === "PGRST301") e.kind = "loggedout";
+    else if (!status || /fetch|network|abort|load failed/i.test(error.message)) e.kind = "offline";
+    else e.kind = "other";
+    throw e;
+  }
+
+  // The app's log shape <-> a row in the logs table
+  const toRow = d => ({ sid: d.sid, week: d.week, title: d.title, weights: d.weights, effort: d.effort, niggle: d.niggle,
+    notes: d.notes, score: d.score ?? null, saved_at: new Date(d.savedAt).toISOString() });
+  const toLog = r => ({ sid: r.sid, week: r.week, title: r.title, weights: r.weights || {}, effort: r.effort, niggle: r.niggle,
+    notes: r.notes || "", ...(r.score == null ? {} : { score: r.score }), clips: r.clips || [], savedAt: r.saved_at ? Date.parse(r.saved_at) : null });
+  const LOG_COLS = "sid,week,title,weights,effort,niggle,notes,score,clips,saved_at";
+  const KEY = "athlete_id,plan_id,sid";
+
+  /* ---------- Login ---------- */
+
+  // The logged-in user's id, null if logged out. Throws "offline" if it can't tell.
+  async function userId() {
+    const { data, error } = await client.auth.getSession();
+    if (error && error.name === "AuthRetryableFetchError") throw Object.assign(new Error("No connection"), { kind: "offline" });
+    return data.session ? data.session.user.id : null;
+  }
+  async function sendCode(email) {
+    const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+    if (error) throw error;
+  }
+  async function verifyCode(email, token) {
+    const { error } = await client.auth.verifyOtp({ email, token, type: "email" });
+    if (error) throw error;
+  }
+  const logOut = () => client.auth.signOut({ scope: "local" });
+  const onLoggedOut = fn => client.auth.onAuthStateChange(event => { if (event === "SIGNED_OUT") setTimeout(fn, 0); });
+
+  /* ---------- People and plans ---------- */
+
+  const profile = async id => check(await client.from("profiles").select("id,name,role,consent_at").eq("id", id).abortSignal(limit()).maybeSingle());
+  const giveConsent = async () => check(await client.rpc("give_consent").abortSignal(limit()));
+  const plans = async athleteId => check(await client.from("plans").select("id,block,start_date,data,settings").eq("athlete_id", athleteId).order("start_date").abortSignal(limit()));
+
+  // Coach only: every athlete, each with their most recent log
+  async function athletes() {
+    const people = check(await client.from("profiles").select("id,name,role,consent_at").eq("role", "athlete").order("name").abortSignal(limit()));
+    return Promise.all(people.map(async p => ({ ...p,
+      last: check(await client.from("logs").select("title,effort,niggle,saved_at").eq("athlete_id", p.id).not("saved_at", "is", null)
+        .order("saved_at", { ascending: false }).limit(1).abortSignal(limit()))[0] || null })));
+  }
+
+  /* ---------- Logs ---------- */
+
+  // All logs for one plan, as {sid: log}
+  async function logs(athleteId, planId) {
+    const rows = check(await client.from("logs").select(LOG_COLS).eq("athlete_id", athleteId).eq("plan_id", planId).abortSignal(limit()));
+    return Object.fromEntries(rows.map(r => [r.sid, toLog(r)]));
+  }
+  // Saves everything except clips, which only change when a video is uploaded
+  async function saveLog(athleteId, planId, doc) {
+    const row = { athlete_id: athleteId, plan_id: planId, ...toRow(doc) };
+    return toLog(check(await client.from("logs").upsert(row, { onConflict: KEY }).select(LOG_COLS).abortSignal(limit()).single()));
+  }
+
+  /* ---------- Form videos ---------- */
+
+  // Uploads in 6 MB pieces and picks up where it left off if the signal drops
+  async function upload(athleteId, planId, session, file, onProgress) {
+    const { data } = await client.auth.getSession();
+    if (!data.session) throw Object.assign(new Error("Logged out"), { kind: "loggedout" });
+    const ext = (/\.([a-z0-9]{1,5})$/i.exec(file.name) || [, file.type.split("/")[1] || "mp4"])[1].toLowerCase();
+    const path = `${athleteId}/${session.id}/${Date.now()}.${ext}`;
+    await new Promise((resolve, reject) => {
+      new tus.Upload(file, {
+        endpoint: CONFIG.supabaseUrl.replace(".supabase.co", ".storage.supabase.co") + "/storage/v1/upload/resumable",
+        // Ask for the login token each time, in case a long upload outlives it
+        onBeforeRequest: async req => { const s = await client.auth.getSession(); req.setHeader("Authorization", "Bearer " + s.data.session.access_token); },
+        metadata: { bucketName: BUCKET, objectName: path, contentType: file.type, cacheControl: "3600" },
+        chunkSize: 6 * 1024 * 1024,          // Supabase needs exactly 6 MB
+        uploadDataDuringCreation: true,
+        storeFingerprintForResuming: false,
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        onProgress: (sent, total) => onProgress(Math.round(sent / total * 100)),
+        onSuccess: resolve, onError: reject,
+      }).start();
+    });
+    // Read the current list first, so a clip added on another device isn't lost
+    const row = check(await client.from("logs").select("clips").eq("athlete_id", athleteId).eq("plan_id", planId).eq("sid", session.id).abortSignal(limit()).maybeSingle());
+    const clips = ((row && row.clips) || []).concat([{ id: path, type: file.type, name: file.name.slice(0, 80), at: Date.now() }]);
+    return toLog(check(await client.from("logs").upsert({ athlete_id: athleteId, plan_id: planId, sid: session.id, week: session.w + 1, title: session.title, clips },
+      { onConflict: KEY }).select(LOG_COLS).abortSignal(limit()).single()));
+  }
+
+  // A private link to one video that stops working after an hour
+  async function clipUrl(path) {
+    return check(await client.storage.from(BUCKET).createSignedUrl(path, 3600)).signedUrl;
+  }
+
+  /* ---------- Coach only: delete an athlete and everything they've stored ---------- */
+
+  async function deleteAthlete(id) {
+    const box = client.storage.from(BUCKET);
+    const list = async folder => check(await box.list(folder, { limit: 1000 }));
+    for (const folder of await list(id)) {
+      for (let files; (files = await list(id + "/" + folder.name)).length;) {
+        const gone = check(await box.remove(files.map(f => `${id}/${folder.name}/${f.name}`)));
+        if (!gone.length) throw new Error("A video couldn't be deleted");
+      }
+    }
+    // The database refuses this step while any video is left
+    check(await client.rpc("delete_athlete", { target: id }));
+  }
+
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, plans, athletes, logs, saveLog, upload, clipUrl, deleteAthlete };
+})();
