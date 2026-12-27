@@ -136,6 +136,15 @@ ol.steps li:not(:last-child)::after{content:"";position:absolute;left:12px;top:2
 .sets span{display:block;font-size:14px;font-weight:500;color:var(--soft)}
 .ex .sets input{margin-top:2px;padding-inline:10px}
 .same{margin-top:2px;font-size:15px}
+/* Rest timer: sits on top of the bottom menu */
+#rest{position:fixed;z-index:4;inset:auto 0 calc(60px + env(safe-area-inset-bottom,0px)) 0;display:flex;align-items:center;gap:10px;min-height:64px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));background:#242424;border-top:1px solid var(--line)}
+#rest-say{margin-right:auto;font-weight:600}
+#rest-clock{font-family:var(--head);font-size:32px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+#rest-clock:empty{display:none}
+#rest .btn2{margin:0}
+#rest.on{background:var(--yellow);color:#111}
+#rest.on .btn2{background:#111;border-color:#111;color:#fff}
+.rest-bar .foot{padding-bottom:180px}
 .timer{display:flex;gap:12px;align-items:center;margin-top:8px}
 .timer output{font-family:var(--head);font-size:40px;min-width:4ch}
 
@@ -298,6 +307,7 @@ select{min-height:44px;padding:8px 12px;background:var(--panel2);color:var(--ink
   h1{font-size:50px}
   header{padding-top:28px}
   .logo{width:260px}
+  #rest{bottom:0;padding-inline:max(16px,calc(50vw - 464px))}
   nav{position:static;display:flex;gap:6px;margin-top:20px;padding:0;background:none;border:0;border-bottom:1px solid var(--line)}
   nav button{flex-direction:row;gap:8px;min-height:50px;padding:0 16px;font-size:16px;border-bottom:3px solid transparent}
   nav button[aria-selected=true]{border-bottom-color:var(--yellow)}

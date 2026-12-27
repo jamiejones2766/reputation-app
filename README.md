@@ -10,6 +10,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `styles.css` | The look. Change the yellow with `--yellow` at the top |
 | `app.js` | How the app works. Lift videos are in `VIDS` near the top |
 | `coach.js`, `coach.css` | The coach dashboard |
+| `rest.js` | The rest timer in strength sessions, and keeping the screen on while it's used |
 | `data.js` | Everything that talks to Supabase |
 | `config.js` | The Supabase address and publishable key |
 | `privacy.html` | Privacy notice |
