@@ -34,6 +34,8 @@
   <symbol id="i-strength" viewBox="0 0 24 24"><path d="M2.5 10v4M6 6.5v11M18 6.5v11M21.5 10v4M6 12h12"/></symbol>
   <symbol id="i-run" viewBox="0 0 24 24"><circle cx="15.5" cy="4" r="1.8"/><path d="M6.5 10.5 9.5 7.5l4 .8-3 5.7 4 2.7-1 4.8M10.3 14.2 8.5 17.5H4M13.5 8.3l2 3.2H19"/></symbol>
   <symbol id="i-class" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2c2.2.9 3.5 3 3.5 5.8"/></symbol>
+  <symbol id="i-other" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-rest" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
@@ -128,8 +130,11 @@
 <div class="chead"><h2 id="c-month"></h2><button type="button" class="btn2" id="c-prev" aria-label="Previous month"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button><button type="button" class="btn2" id="c-next" aria-label="Next month"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></div>
 <p id="c-count"></p>
 <div id="c-grid"></div>
-<p class="ckey"><span class="coach"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-coach"/></svg></span>With JJ</span><span class="strength"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-strength"/></svg></span>Strength</span><span class="run"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-run"/></svg></span>Run</span><span class="class"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-class"/></svg></span>Class</span><span class="on"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>Logged</span></p>
+<p class="ckey"><span class="coach"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-coach"/></svg></span>With JJ</span><span class="strength"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-strength"/></svg></span>Strength</span><span class="run"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-run"/></svg></span>Run</span><span class="class"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-class"/></svg></span>Class</span><span class="on"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>Logged</span><span class="own"><span class="tile"><svg class="ic" aria-hidden="true"><use href="#i-other"/></svg></span>Added</span></p>
 <p class="sub">Tap a day to open it in your plan.</p>
+<button type="button" class="main" id="own-add" hidden><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add a workout</span></button>
+<h3 id="c-own-h" hidden></h3>
+<div id="c-own"></div>
 </section>
 
 <section class="in tab" id="v-ready">
@@ -181,6 +186,27 @@
 </div>
 
 
+
+<dialog id="own" aria-labelledby="own-h"><form id="own-form" novalidate>
+<h2 id="own-h">Add a workout</h2>
+<p class="sub">For anything you do that isn't in your plan.</p>
+<label class="q" for="own-day">Date</label>
+<input type="date" id="own-day">
+<p class="q" id="own-kind-l">Type</p>
+<div class="pick kind" role="group" aria-labelledby="own-kind-l"><button type="button" data-pick="own-kind" data-v="run" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-run"/></svg>Run</button><button type="button" data-pick="own-kind" data-v="class" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-class"/></svg>Class</button><button type="button" data-pick="own-kind" data-v="strength" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-strength"/></svg>Strength</button><button type="button" data-pick="own-kind" data-v="other" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-other"/></svg>Other</button></div><input type="hidden" id="own-kind">
+<label class="q" for="own-title">What did you do?</label>
+<input id="own-title" maxlength="120" placeholder="Like spin class or easy swim" autocomplete="off">
+<label class="q" for="own-minutes">Minutes</label>
+<input id="own-minutes" inputmode="numeric" maxlength="4" autocomplete="off">
+<p class="q" id="own-effort-l">Effort out of 10</p>
+<div class="pick effort" role="group" aria-labelledby="own-effort-l"><button type="button" data-pick="own-effort" data-v="1" aria-pressed="false">1</button><button type="button" data-pick="own-effort" data-v="2" aria-pressed="false">2</button><button type="button" data-pick="own-effort" data-v="3" aria-pressed="false">3</button><button type="button" data-pick="own-effort" data-v="4" aria-pressed="false">4</button><button type="button" data-pick="own-effort" data-v="5" aria-pressed="false">5</button><button type="button" data-pick="own-effort" data-v="6" aria-pressed="false">6</button><button type="button" data-pick="own-effort" data-v="7" aria-pressed="false">7</button><button type="button" data-pick="own-effort" data-v="8" aria-pressed="false">8</button><button type="button" data-pick="own-effort" data-v="9" aria-pressed="false">9</button><button type="button" data-pick="own-effort" data-v="10" aria-pressed="false">10</button></div><input type="hidden" id="own-effort">
+<label class="q" for="own-notes">Notes</label>
+<textarea id="own-notes" maxlength="2000" placeholder="Anything JJ should know"></textarea>
+<p class="msg" id="own-msg" role="status"></p>
+<button class="main" id="own-save">Save workout</button>
+<button type="button" class="btn2" id="own-cancel">Cancel</button>
+<button type="button" class="btn2" id="own-del" hidden>Delete this workout</button>
+</form></dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js" integrity="sha384-UlHjK3F7TCQCEUpnoa1ohMbP2oaWB3Aypv4gMo511vaZ86uUZ0Zv7UzZ0J1zRUT1" crossorigin="anonymous"></script>

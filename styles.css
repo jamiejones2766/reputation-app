@@ -203,6 +203,25 @@ body:not(.can-upload) .up,.read-only .save{display:none}
 .ckey{display:flex;flex-wrap:wrap;gap:8px 16px;margin:16px 0 12px;font-size:14px}
 .ckey>span{display:flex;align-items:center;gap:7px}
 
+/* ---------- Workouts she adds herself ---------- */
+.own .tile{background:none;border:2px solid var(--yellow);color:var(--yellow)}
+.own .body .btn2{margin-top:12px}
+.own .note{white-space:pre-line;overflow-wrap:anywhere}
+#own-add{display:flex;align-items:center;justify-content:center;gap:8px}
+#own-add[hidden]{display:none}
+#c-own-h{margin:24px 0 10px}
+#own{width:min(520px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+#own::backdrop{background:rgba(0,0,0,.75)}
+#own label.q{display:block}
+#own input[type=date]{display:block;appearance:none;-webkit-appearance:none;text-align:left}
+#own .msg{min-height:23px;margin-top:10px}
+#own .msg.bad{color:var(--bad)}
+#own .main{margin-top:6px}
+#own .btn2{width:100%;margin-top:10px;min-height:48px}
+#own-del{border-color:var(--bad);color:var(--bad)}
+.pick.kind{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pick.kind button{display:grid;place-items:center;align-content:center;gap:2px;min-height:68px;font-size:16px}
+
 /* ---------- Readiness and Progress ---------- */
 .cards{display:grid;gap:12px;margin-top:14px}
 .card{background:var(--panel);border-radius:16px;padding:18px 16px}

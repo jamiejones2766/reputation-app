@@ -79,6 +79,13 @@ const Data = (() => {
     return toLog(check(await client.from("logs").upsert(row, { onConflict: KEY }).select(LOG_COLS).abortSignal(limit()).single()));
   }
 
+  /* ---------- Workouts athletes add themselves ---------- */
+
+  const OWN_COLS = "id,day,kind,title,minutes,effort,notes";
+  const ownWorkouts = async athleteId => check(await client.from("own_workouts").select(OWN_COLS).eq("athlete_id", athleteId).order("day").abortSignal(limit()));
+  const saveOwn = async (athleteId, x) => check(await client.from("own_workouts").upsert({ ...x, athlete_id: athleteId }, { onConflict: "id" }).select(OWN_COLS).abortSignal(limit()).single());
+  const deleteOwn = async id => check(await client.from("own_workouts").delete().eq("id", id).abortSignal(limit()));
+
   /* ---------- Form videos ---------- */
 
   // Uploads in 6 MB pieces and picks up where it left off if the signal drops
@@ -128,5 +135,5 @@ const Data = (() => {
     check(await client.rpc("delete_athlete", { target: id }));
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, plans, athletes, logs, saveLog, upload, clipUrl, deleteAthlete };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, upload, clipUrl, deleteAthlete };
 })();

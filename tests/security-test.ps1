@@ -1,6 +1,6 @@
 # Proves, through the live API, that one athlete can't reach another's data.
 # Needs two TEST athletes that have passwords and plans (see README). Never use real athletes.
-# It adds one log and one small file for each test athlete. Delete both athletes in the coach view afterwards.
+# It adds one log, one own workout and one small file for each test athlete. Delete both athletes in the coach view afterwards.
 #
 # Run from the project folder:   powershell -ExecutionPolicy Bypass -File tests\security-test.ps1
 
@@ -52,6 +52,9 @@ function New-Log($athlete, $plan) { @{ athlete_id = $athlete; plan_id = $plan; s
 $merge = @{ Prefer = 'resolution=merge-duplicates,return=representation' }
 $upsert = '/rest/v1/logs?on_conflict=athlete_id,plan_id,sid'
 
+function New-Own($id, $athlete) { @{ id = $id; athlete_id = $athlete; day = '2027-01-08'; kind = 'other'; title = 'Security test'; notes = '' } | ConvertTo-Json }
+$ownUpsert = '/rest/v1/own_workouts?on_conflict=id'
+
 Write-Host "`nEach athlete can use their own data (so the empty answers further down mean something)"
 foreach ($who in $a, $b) {
   $profile = Get-Rows (Invoke-Api GET "/rest/v1/profiles?id=eq.$($who.Id)" $who.Token)
@@ -63,6 +66,9 @@ foreach ($who in $a, $b) {
   $who.Plan = $plans[0].id
   $r = Invoke-Api POST $upsert $who.Token (New-Log $who.Id $who.Plan) $merge
   Test-That 'can save a log' $r.Ok "$($r.Status) $($r.Text)"
+  $who | Add-Member Own ([guid]::NewGuid().ToString())
+  $r = Invoke-Api POST $ownUpsert $who.Token (New-Own $who.Own $who.Id) $merge
+  Test-That 'can add their own workout' $r.Ok "$($r.Status) $($r.Text)"
   $who.File = "$($who.Id)/$sid/security-test-$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()).png"
   $r = Invoke-Api POST "/storage/v1/object/form-videos/$($who.File)" $who.Token ([byte[]](137,80,78,71,13,10,26,10)) @{} 'image/png'
   Test-That 'can upload a file' $r.Ok "$($r.Status) $($r.Text)"
@@ -71,7 +77,7 @@ foreach ($who in $a, $b) {
 }
 
 Write-Host "`nAthlete A can't reach athlete B"
-foreach ($t in @('profiles', 'id'), @('plans', 'athlete_id'), @('logs', 'athlete_id')) {
+foreach ($t in @('profiles', 'id'), @('plans', 'athlete_id'), @('logs', 'athlete_id'), @('own_workouts', 'athlete_id')) {
   $r = Invoke-Api GET "/rest/v1/$($t[0])?$($t[1])=eq.$($b.Id)" $a.Token
   Test-That "asking for B's $($t[0]) returns nothing" ($r.Ok -and (Get-Rows $r).Count -eq 0) $r.Text
   $r = Invoke-Api GET "/rest/v1/$($t[0])?select=$($t[1])" $a.Token
@@ -92,6 +98,14 @@ $r = Invoke-Api POST $upsert $a.Token (New-Log $b.Id $b.Plan) $merge
 Test-That "can't write a log as B" (-not $r.Ok) $r.Status
 $r = Invoke-Api PATCH "/rest/v1/logs?athlete_id=eq.$($b.Id)" $a.Token '{"notes":"intruder"}' @{ Prefer = 'return=representation' }
 Test-That "can't edit B's log" ((Get-Rows $r).Count -eq 0) $r.Text
+$r = Invoke-Api POST $ownUpsert $a.Token (New-Own ([guid]::NewGuid().ToString()) $b.Id) $merge
+Test-That "can't add a workout as B" (-not $r.Ok) $r.Status
+$r = Invoke-Api POST $ownUpsert $a.Token (New-Own $b.Own $a.Id) $merge
+Test-That "can't take over B's workout" (-not $r.Ok) $r.Status
+$r = Invoke-Api PATCH "/rest/v1/own_workouts?id=eq.$($b.Own)" $a.Token '{"notes":"intruder"}' @{ Prefer = 'return=representation' }
+Test-That "can't edit B's workout" ((Get-Rows $r).Count -eq 0) $r.Text
+$r = Invoke-Api DELETE "/rest/v1/own_workouts?id=eq.$($b.Own)" $a.Token $null @{ Prefer = 'return=representation' }
+Test-That "can't delete B's workout" ((Get-Rows $r).Count -eq 0) $r.Text
 $r = Invoke-Api PATCH "/rest/v1/profiles?id=eq.$($a.Id)" $a.Token '{"role":"coach"}'
 Test-That "can't become a coach" (-not $r.Ok) $r.Status
 $r = Invoke-Api PATCH "/rest/v1/plans?id=eq.$($a.Plan)" $a.Token '{"block":"intruder"}'
@@ -100,7 +114,7 @@ $r = Invoke-Api POST '/rest/v1/rpc/delete_athlete' $a.Token (@{ target = $b.Id }
 Test-That "can't delete B" (-not $r.Ok) $r.Status
 
 Write-Host "`nSomeone who isn't logged in gets nothing"
-foreach ($t in 'profiles', 'plans', 'logs') {
+foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts') {
   $r = Invoke-Api GET "/rest/v1/$t" $null
   Test-That "$t refused" (-not $r.Ok) "$($r.Status) $($r.Text)"
 }
@@ -114,6 +128,9 @@ Test-That "strangers can't sign themselves up" (-not $r.Ok) 'Turn off "Allow new
 Write-Host "`nB's data is unharmed"
 $rows = Get-Rows (Invoke-Api GET "/rest/v1/logs?select=notes" $b.Token)
 Test-That "B's log is unchanged" ($rows.Count -ge 1 -and @($rows | Where-Object { $_.notes -eq 'intruder' }).Count -eq 0) ''
+
+$rows = Get-Rows (Invoke-Api GET "/rest/v1/own_workouts?id=eq.$($b.Own)&select=notes" $b.Token)
+Test-That "B's workout is still there, unchanged" ($rows.Count -eq 1 -and $rows[0].notes -eq '') ''
 
 if ($script:failed) { Write-Host "`n$($script:failed) of $($script:count) FAILED. Don't put real data in until these are fixed." -ForegroundColor Red; exit 1 }
 Write-Host "`nAll $($script:count) checks passed." -ForegroundColor Green

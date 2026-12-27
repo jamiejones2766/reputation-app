@@ -33,6 +33,7 @@ let me=null,athlete=null,plan=null,plans=[];    // me: who is logged in. athlete
 const DN=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const dateOf=(w,d)=>new Date(START.getFullYear(),START.getMonth(),START.getDate()+w*7+d);
 const sid=(w,d,i)=>"w"+(w+1)+"-"+DN[d].toLowerCase()+"-"+i;
+const isoDay=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const parseDay=s=>{const [y,m,d]=s.split("-");return new Date(+y,m-1,+d)};
 
 let today=new Date();today.setHours(0,0,0,0);
@@ -52,6 +53,7 @@ function usePlan(p){
 /* ==================== STATE ==================== */
 
 let logs={};
+let own=[];                             // workouts she added herself, oldest first
 let drafts={};                            // typed but not saved, by field ID. Kept on the phone until saved
 let busy={};                            // sessions being saved right now
 let notice={};                          // last save message per session: {ok,text}
@@ -182,13 +184,13 @@ function renderMarks(){
   const all=count(cur);
   $("wcount").textContent=all.filter(isLogged).length+" of "+all.length+" sessions logged";
   all.forEach(s=>{const e=$(s.id);if(e)e.classList.toggle("logged",isLogged(s))});
-  renderHero();calendar();
+  renderHero();calendar();renderOwn();
 }
 
 function renderWeek(){
   $("wtitle").textContent="Week "+(cur+1)+": "+W[cur].t;
   $("wnote").textContent=W[cur].n;
-  $("days").innerHTML=W[cur].d.map((ss,d)=>{const dt=dateOf(cur,d);return `<div class="day" id="day-${d}"><div class="dn">${DN[d]}<small>${dt.getDate()} ${month(dt)}</small>${+dt===+today?`<span class="pill">Today</span>`:""}</div><div>${ss.map(sessHTML).join("")}</div></div>`}).join("");
+  $("days").innerHTML=W[cur].d.map((ss,d)=>{const dt=dateOf(cur,d);return `<div class="day" id="day-${d}"><div class="dn">${DN[d]}<small>${dt.getDate()} ${month(dt)}</small>${+dt===+today?`<span class="pill">Today</span>`:""}</div><div>${ss.map(sessHTML).join("")}<div data-own-day="${isoDay(dt)}"></div></div></div>`}).join("");
   refresh();
   applyAccess();
 }
@@ -205,6 +207,7 @@ let calAt=null;                           // first day of the month on screen
 function calendar(){
   const last=dateOf(W.length-1,6),first=d=>new Date(d.getFullYear(),d.getMonth(),1);
   const from=first(START),to=first(last);
+  const mine={};own.forEach(x=>(mine[x.day]=mine[x.day]||[]).push(x));
   if(!calAt)calAt=first(today);
   if(calAt<from)calAt=from;if(calAt>to)calAt=to;
   const y=calAt.getFullYear(),m=calAt.getMonth(),days=new Date(y,m+1,0).getDate(),lead=(calAt.getDay()+6)%7;
@@ -212,16 +215,92 @@ function calendar(){
   $("c-prev").disabled=calAt<=from;$("c-next").disabled=calAt>=to;$("c-prev").hidden=$("c-next").hidden=+from===+to;
   let all=0,done=0,html=DN.map(d=>`<span class="dh" aria-hidden="true">${d}</span>`).join("")+"<span></span>".repeat(lead);
   for(let n=1;n<=days;n++){
-    const dt=new Date(y,m,n),k=Math.round((dt-START)/864e5),now=+dt===+today?" now":"";
-    if(k<0||k>=W.length*7){html+=`<span class="cd off${now}"><b>${n}</b></span>`;continue}
+    const dt=new Date(y,m,n),k=Math.round((dt-START)/864e5),now=+dt===+today?" now":"",xs=mine[isoDay(dt)]||[];
+    const ownIcons=xs.map(x=>`<i class="own"><span class="tile">${icon(x.kind)}</span></i>`).join("");
+    if(k<0||k>=W.length*7){html+=`<span class="cd off${now}"><b>${n}</b>${ownIcons}</span>`;continue}
     const ss=W[Math.floor(k/7)].d[k%7],real=ss.filter(s=>s.k!=="rest");
     all+=real.length;done+=real.filter(isLogged).length;
-    const what=ss.map(s=>s.k==="rest"?"rest":s.title+(isLogged(s)?", logged":"")).join(", ");
-    html+=`<button type="button" class="cd${now}" data-cal="${k}" aria-label="${esc(dayName(dt)+(now?", today":"")+": "+what)}"><b>${n}</b>${ss.map(s=>s.k==="rest"?`<i class="none">${icon("rest")}</i>`:`<i class="${s.k}${isLogged(s)?" on":""}"><span class="tile">${icon(isLogged(s)?"check":s.k)}</span></i>`).join("")}</button>`;
+    const what=ss.map(s=>s.k==="rest"?"rest":s.title+(isLogged(s)?", logged":"")).concat(xs.map(x=>x.title+", added")).join(", ");
+    html+=`<button type="button" class="cd${now}" data-cal="${k}" aria-label="${esc(dayName(dt)+(now?", today":"")+": "+what)}"><b>${n}</b>${ss.map(s=>s.k==="rest"?`<i class="none">${icon("rest")}</i>`:`<i class="${s.k}${isLogged(s)?" on":""}"><span class="tile">${icon(isLogged(s)?"check":s.k)}</span></i>`).join("")}${ownIcons}</button>`;
   }
   $("c-grid").innerHTML=html;
+  const shown=own.filter(x=>x.day.startsWith(isoDay(calAt).slice(0,7)));
+  $("c-own-h").hidden=!shown.length;$("c-own-h").textContent=canLog()?"Workouts you've added":"Workouts "+athlete.name+" added";
+  keepOpen($("c-own"),shown.map(x=>ownHTML(x,true)).join(""));
+  $("own-add").hidden=!canLog();$("own-add").querySelector("span").textContent=ownDraft()?"Finish adding your workout":"Add a workout";
   $("c-count").textContent=done+" of "+all+" sessions logged";
 }
+
+/* ==================== HER OWN WORKOUTS ==================== */
+
+const OWN_KIND={run:"Run",class:"Class",strength:"Strength",other:"Other"};
+function ownHTML(x,withDay){
+  const line=[withDay&&dayName(parseDay(x.day)),OWN_KIND[x.kind],x.minutes&&x.minutes+" min",x.effort&&"Effort "+x.effort].filter(Boolean).join(" · ");
+  return `<details class="s own" data-own="${esc(x.id)}"><summary><span class="tile">${icon(x.kind)}</span><span class="st"><b>${esc(x.title)}</b><span>${esc(line)}</span></span>${icon("chev","chev")}</summary>
+  <div class="body"><p class="note">${esc(x.notes||"No notes.")}</p>${canLog()?`<button type="button" class="btn2" data-own-edit="${esc(x.id)}">Edit or delete</button>`:""}</div></details>`;
+}
+// Redraw a list without closing the ones she has open
+function keepOpen(box,html){
+  const open=[...box.querySelectorAll("details[open]")].map(d=>d.dataset.own);
+  box.innerHTML=html;box.querySelectorAll("details").forEach(d=>{d.open=open.includes(d.dataset.own)});
+}
+function renderOwn(){
+  document.querySelectorAll("[data-own-day]").forEach(b=>keepOpen(b,own.filter(x=>x.day===b.dataset.ownDay).map(x=>ownHTML(x)).join("")));
+}
+
+// The form. What she types stays on the phone until it's saved or cancelled.
+const ownKey=()=>"rep-drafts:own:"+athlete.id;
+const ownDraft=()=>{const d=canLog()&&stored(localStorage,ownKey());return d&&d.id?d:null};
+const OWN_FIELDS=["day","kind","title","minutes","effort","notes"];
+let ownId=null,ownBusy=false;
+function ownRange(){const a=dateOf(W.length-1,6);return [isoDay(new Date(START.getFullYear(),START.getMonth(),1)),isoDay(new Date(a.getFullYear(),a.getMonth()+1,0))]}
+const newId=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+function openOwn(id){
+  if(!canLog())return;
+  const draft=ownDraft(),[min,max]=ownRange(),t=isoDay(today);
+  const x=draft&&(!id||draft.id===id)?draft:own.find(o=>o.id===id)||{id:newId(),day:t<min?min:t>max?max:t};
+  ownId=x.id;
+  $("own-day").min=min;$("own-day").max=max;
+  OWN_FIELDS.forEach(f=>{$("own-"+f).value=x[f]??""});paintPick("own-kind");paintPick("own-effort");
+  const saved=own.some(o=>o.id===ownId);
+  $("own-h").textContent=saved?"Edit workout":"Add a workout";$("own-del").hidden=!saved;
+  resetOwnDelete();ownSay("");$("own").showModal();$("own").scrollTop=0;
+}
+const ownSay=(t,bad)=>{$("own-msg").textContent=t;$("own-msg").classList.toggle("bad",!!bad)};
+const resetOwnDelete=()=>{delete $("own-del").dataset.sure;$("own-del").textContent="Delete this workout"};
+const ownForm=()=>Object.fromEntries([["id",ownId],...OWN_FIELDS.map(f=>[f,$("own-"+f).value])]);
+function closeOwn(){localStorage.removeItem(ownKey());$("own").close()}
+async function saveOwn(){
+  if(ownBusy)return;
+  const v=ownForm(),[min,max]=ownRange(),mins=v.minutes.trim();
+  const say=(t,f)=>{ownSay(t,true);const e=$(f);if(e)e.focus()};
+  if(!v.day)return say("Pick a date.","own-day");
+  if(v.day<min||v.day>max)return say("Pick a date between "+dayName(parseDay(min))+" and "+dayName(parseDay(max))+".","own-day");
+  if(!v.kind)return say("Pick a type.");
+  if(!v.title.trim())return say("Say what you did.","own-title");
+  if(mins&&!(/^\d+$/.test(mins)&&+mins>=1&&+mins<=1440))return say("Minutes should be a whole number, like 45.","own-minutes");
+  const row={id:v.id,day:v.day,kind:v.kind,title:v.title.trim(),minutes:mins?+mins:null,effort:v.effort?+v.effort:null,notes:v.notes.trim()};
+  await ownDo("Saving…",async()=>{const x=await Data.saveOwn(athlete.id,row);own=own.filter(o=>o.id!==x.id).concat(x).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:0);calAt=parseDay(x.day.slice(0,8)+"01")},"Couldn't save just now. What you typed is kept on this phone. Try again in a minute.");
+}
+async function deleteOwn(){
+  const b=$("own-del"),id=ownId;if(ownBusy)return;
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Tap again to delete it for good";return}
+  await ownDo("Deleting…",async()=>{await Data.deleteOwn(id);own=own.filter(o=>o.id!==id)},"Couldn't delete it just now. Try again in a minute.");
+  resetOwnDelete();
+}
+async function ownDo(text,work,failed){
+  ownBusy=true;$("own-save").disabled=$("own-del").disabled=$("own-cancel").disabled=true;ownSay(text);
+  try{await work();closeOwn();renderMarks()}
+  catch(e){const p=problem(e,failed);ownSay(text==="Deleting…"&&p.startsWith("No connection")?"No connection, so it hasn't been deleted. Try again when you're back online.":p,true)}
+  ownBusy=false;$("own-save").disabled=$("own-del").disabled=$("own-cancel").disabled=false;
+}
+$("own-add").addEventListener("click",()=>openOwn());
+$("own-cancel").addEventListener("click",()=>{closeOwn();calendar()});
+$("own").addEventListener("cancel",e=>{if(ownBusy)e.preventDefault()});   // Escape closes it but keeps the draft
+$("own").addEventListener("close",()=>{if(plan)calendar()});
+$("own-form").addEventListener("submit",e=>{e.preventDefault();saveOwn()});
+$("own-del").addEventListener("click",deleteOwn);
+$("own-form").addEventListener("input",()=>{ownSay("");resetOwnDelete();localStorage.setItem(ownKey(),JSON.stringify(ownForm()))});
 
 /* ==================== LOG FORM ==================== */
 
@@ -391,6 +470,7 @@ document.addEventListener("click",e=>{
   const hit=a=>e.target.closest("["+a+"]");
   const w=hit("data-w");if(w){cur=+w.dataset.w;renderWeek();snap();document.querySelector(`[data-w="${cur}"]`).focus({preventScroll:true});return}
   const dy=hit("data-day");if(dy){glide($("day-"+dy.dataset.day));return}
+  const oe=hit("data-own-edit");if(oe){openOwn(oe.dataset.ownEdit);return}
   const cd=hit("data-cal");if(cd){          // open that day in the plan
     const k=+cd.dataset.cal,w=Math.floor(k/7);if(cur!==w){cur=w;renderWeek()}
     tab("plan");const d=$("day-"+k%7);glide(d);const f=d.querySelector("summary");if(f)f.focus({preventScroll:true});return}
@@ -453,10 +533,10 @@ async function boot(){
 }
 
 async function loadLogs(){
-  const who=athlete.id,which=plan.id,got=await Data.logs(who,which);
+  const who=athlete.id,which=plan.id,[got,mine]=await Promise.all([Data.logs(who,which),Data.ownWorkouts(who)]);
   if(!athlete||athlete.id!==who||plan.id!==which)return;      // moved on while it was loading
   Object.keys(busy).forEach(id=>{if(logs[id])got[id]=logs[id]}); // don't undo a save in progress
-  logs=got;checkedAt=Date.now();refresh();
+  own=mine;logs=got;checkedAt=Date.now();refresh();
   if($("v-prog").style.display==="block")progress();
 }
 
@@ -479,7 +559,7 @@ async function openAthlete(p){
 
 async function openPlan(p,seen={}){
   usePlan(p);
-  logs={};busy={};notice={};drafts=canLog()?stored(localStorage,draftKey()):{};
+  logs={};own=[];busy={};notice={};drafts=canLog()?stored(localStorage,draftKey()):{};
   if(seen.plan===p.id&&W[seen.cur])cur=seen.cur;
   $("intro").textContent=settings.intro||"";$("intro").hidden=!settings.intro;
   $("blockpick").hidden=plans.length<2;
@@ -489,7 +569,7 @@ async function openPlan(p,seen={}){
   tab(seen.plan===p.id&&{"t-prog":"prog","t-ready":"ready","t-cal":"cal"}[seen.tab]||"plan");
 }
 // First load: draw the week, then put her logs on it
-async function loadLogs0(){logs=await Data.logs(athlete.id,plan.id);checkedAt=Date.now();renderWeek()}
+async function loadLogs0(){[logs,own]=await Promise.all([Data.logs(athlete.id,plan.id),Data.ownWorkouts(athlete.id)]);checkedAt=Date.now();renderWeek()}
 
 /* ==================== LOGIN ==================== */
 
