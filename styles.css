@@ -235,9 +235,6 @@ body:not(.can-upload) .up,.read-only .save{display:none}
 .card{background:var(--panel);border-radius:16px;padding:18px 16px}
 .card p{color:var(--soft);margin-top:10px}
 .watch{display:block;width:150px;height:auto;margin:4px auto 18px}
-.soon{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
-.soon div{padding:12px 4px;border-radius:12px;background:var(--panel2);text-align:center;font-size:14px;line-height:1.3;color:var(--soft)}
-.soon .ic{display:block;margin:0 auto 6px;color:var(--yellow)}
 .big{font-family:var(--head);font-size:64px;font-weight:600;line-height:1.1;color:var(--yellow)}
 .big small{font-size:26px;color:var(--ink)}
 #p-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
