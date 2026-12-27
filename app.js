@@ -683,6 +683,7 @@ $("consentnow").addEventListener("click",()=>show("consent"));
 // The dashboard itself is in coach.js
 $("back").addEventListener("click",()=>openCoach(athlete.id).catch(boot));
 $("co-refresh").addEventListener("click",()=>openCoach(coAt).catch(boot));
+$("co-backup").addEventListener("click",downloadBackup);
 $("blocks").addEventListener("change",()=>openPlan(plans.find(p=>p.id===$("blocks").value)).catch(()=>loadingText("Can't connect. Check your signal and try again.",true)));
 
 $("delname").addEventListener("input",()=>{$("delgo").disabled=$("delname").value.trim()!==athlete.name});

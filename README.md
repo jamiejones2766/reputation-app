@@ -63,4 +63,10 @@ In the email templates, open **Magic link or OTP**. Subject: `Your REPutation lo
 A new block is a new `add_plan` with a new start date. The app switches to it on that day, and older blocks stay in a "Training block" menu. Running `add_plan` again with the **same** start date replaces that plan and keeps its logs, so don't reorder exercises in sessions they've already logged.
 
 ## Deleting an athlete
-Dashboard > open the athlete > **See what they see** > scroll to the bottom > type their name > **Delete everything**. This removes their login, plan, logs and videos for good. Copies you've saved to your computer aren't touched, so delete those yourself.
+Dashboard > open the athlete > **See what they see** > scroll to the bottom > type their name > **Delete everything**. This removes their login, plan, logs and videos for good. Copies you've saved to your computer aren't touched, so delete those yourself, including every backup file with them in. Then download a fresh backup.
+
+## Backups
+The free Supabase plan makes no backups. Once a week: Dashboard > **Download a backup**. The file holds everyone's profiles, plans, logs and added workouts. It holds health information, so keep it somewhere private and never put it in this repo. It doesn't include form videos or login emails.
+
+To restore: the four lists in the file (`profiles`, `plans`, `logs`, `own_workouts`) are the rows of the four tables. Put them back in that order in the SQL Editor. An athlete whose login was deleted needs a new login first, and their old `id` swapped for the new one throughout.
+

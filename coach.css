@@ -8,6 +8,8 @@
 .coperson[aria-current]{background:var(--yellow);color:#111}
 .count{min-width:26px;padding:1px 7px;border-radius:13px;background:var(--panel2);color:var(--ink);font-size:14px;text-align:center}
 [aria-current] .count{background:#111}
+.cobackup{font-size:15px}
+.cobackup p{margin:0}
 .cofoot{display:flex;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:15px}
 #co-when{flex-basis:100%;color:var(--soft);font-size:14px}
 #co-main{display:grid;gap:20px;align-content:start}

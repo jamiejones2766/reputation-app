@@ -153,5 +153,19 @@ const Data = (() => {
     check(await client.rpc("delete_athlete", { target: id }));
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, upload, clipUrl, saveLink, removeClip, deleteAthlete };
+  /* ---------- Backup (coach only) ---------- */
+
+  // Every row the coach can read, exactly as stored. Supabase sends at most 1,000 rows at a time,
+  // so keep asking until there are none left. Videos and login emails aren't included.
+  async function backup() {
+    const all = async table => {
+      const rows = [];
+      for (let page; (page = check(await client.from(table).select("*").order("id").range(rows.length, rows.length + 999).abortSignal(limit()))).length;) rows.push(...page);
+      return rows;
+    };
+    const [profiles, plans, logs, own_workouts] = await Promise.all(["profiles", "plans", "logs", "own_workouts"].map(all));
+    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts };
+  }
+
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup };
 })();

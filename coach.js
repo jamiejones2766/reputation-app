@@ -20,7 +20,7 @@ async function openCoach(at=null){
   $("co-when").textContent="Updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   coAt=team.some(t=>t.p.id===at)?at:null;coPick=null;
   if(coAt){standIn(team.find(t=>t.p.id===coAt));coWk=cur}
-  drawCoach();show("coach");
+  drawCoach();backupNote();show("coach");
 }
 
 // Point the app's helpers (isLogged, clipsOf, ALL, dateOf...) at one athlete
@@ -36,6 +36,30 @@ const kindTile=(k,cls="")=>withIcon(el("span","tile "+cls),k);
 const clipsNow=s=>clipsOf(s).filter(c=>!c.removed);
 const isPast=s=>dateOf(s.w,dayIndex(s))<today;
 const dayIndex=s=>DN.findIndex(d=>s.id.includes("-"+d.toLowerCase()+"-"));
+
+/* ---------- Backup ---------- */
+
+// Saves every plan, log and added workout as one file. The date of the last one is remembered on this computer.
+const BACKUP_KEY="rep-coach-backup",BACKUP_DAYS=7;
+function backupNote(){
+  const at=stored(localStorage,BACKUP_KEY).at,due=!at||Date.now()-at>BACKUP_DAYS*864e5;
+  $("co-backup-when").textContent=at?(due?"Backup due. ":"")+"Last one: "+dayName(new Date(at)):"No backup on this computer yet";
+}
+async function downloadBackup(){
+  const b=$("co-backup"),m=$("co-backup-when");b.disabled=true;m.textContent="Getting everything…";
+  try{
+    const all=await Data.backup();
+    if(!team.every(t=>all.profiles.some(p=>p.id===t.p.id)))throw new Error("Someone is missing from the backup");
+    const link=el("a"),d=new Date(),two=n=>String(n).padStart(2,"0");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(all,null,1)],{type:"application/json"}));
+    link.download=`reputation-backup-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.json`;
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    localStorage.setItem(BACKUP_KEY,JSON.stringify({at:Date.now()}));
+    const n=all.logs.length+all.own_workouts.length;
+    m.textContent="Check your Downloads folder. "+all.plans.length+(all.plans.length===1?" plan, ":" plans, ")+n+(n===1?" log or workout.":" logs and workouts.");
+  }catch(e){m.textContent="No backup was made. Check your connection and try again."}
+  b.disabled=false;
+}
 
 /* ---------- To look at ---------- */
 
