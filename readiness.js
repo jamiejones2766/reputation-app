@@ -77,16 +77,21 @@ $("rd-days").addEventListener("click",e=>{const b=e.target.closest("[data-night]
 
 let rdFor=null,rdHave=[],rdNew=[];        // whose numbers, what's stored already, and what's about to be saved
 const rdCode=p=>p.id.slice(0,8);
+// The coach has two profiles, a coach one and an athlete one, with the same name on both. Their own numbers come from
+// their personal athletedata connection. Anyone else's come from the coaching team one.
+const ownNumbers=p=>p.id===me.id||me.role==="coach"&&sameName(p.name,me.name);
 const readinessAsk=p=>{
   const from=new Date(today),end=rdHave.length?parseDay(rdHave[rdHave.length-1].day):null;
   // The first time gets 75 nights. After that, just what's new, plus two nights again in case Garmin has corrected them
   from.setDate(from.getDate()-75);if(end&&end>from){from.setTime(+end);from.setDate(from.getDate()-2)}
-  return ["Please get my own Garmin numbers from athletedata, using my personal connection and not the coaching team one.",
+  const own=ownNumbers(p),they=own?"I":p.name;
+  return [own?"Please get my own Garmin numbers from athletedata, using my personal connection and not the coaching team one."
+      :"Please get "+p.name+"'s Garmin numbers from athletedata, using my coaching team connection and not my personal one. "+p.name+" is one of the athletes on my team. If you can't tell for certain which one, ask me for their email before you fetch anything. Don't use my own numbers or anyone else's.",
     "I need every night from "+isoDay(from)+" to "+isoDay(today)+". If they come back in parts, keep going until you have them all.",
     "","Reply with one code block of JSON like this:",
     '{"for":"'+rdCode(p)+'","nights":[{"day":"2026-01-31","sleep_min":412,"sleep_score":71,"rhr":47,"hrv":58}]}',
     "","- Keep \"for\" exactly as it is. The app uses it to check whose numbers they are.",
-    "- day is the date I woke up. sleep_min is minutes asleep. sleep_score is Garmin's own sleep score. rhr is resting heart rate. hrv is the overnight average in ms.",
+    "- day is the date "+they+" woke up. sleep_min is minutes asleep. sleep_score is Garmin's own sleep score. rhr is resting heart rate. hrv is the overnight average in ms.",
     "- Garmin numbers only. Never guess or fill a gap: use null for anything missing, and leave out a night with nothing at all."].join("\n");
 };
 async function openReadinessImport(p){
