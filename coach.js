@@ -62,6 +62,23 @@ async function downloadBackup(){
   b.disabled=false;
 }
 
+/* ---------- Hiding athletes ---------- */
+
+// Keeps someone off the dashboard, like a test athlete. It's only remembered on this computer: their app, plan and logs
+// don't change, and they're still in the backup.
+const HIDE_KEY="rep-coach-hidden";
+let hiddenOpen=false;
+const hiddenIds=()=>{const d=stored(localStorage,HIDE_KEY);return Array.isArray(d.ids)?d.ids:[]};
+const isHidden=t=>hiddenIds().includes(t.p.id);
+function hideButton(t){
+  const name=t.p.name,save=ids=>localStorage.setItem(HIDE_KEY,JSON.stringify({ids}));
+  if(isHidden(t))return button("btn2","Unhide",()=>{save(hiddenIds().filter(id=>id!==t.p.id));goTo(t.p.id);$("coachlist-msg").textContent=name+" is back on your dashboard."});
+  const b=button("btn2","Hide",()=>{
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Tap again to hide "+name;$("coachlist-msg").textContent="You won't see "+name+"'s new logs or niggles on your dashboard. Nothing changes in their app.";return}
+    save(hiddenIds().concat(t.p.id));hiddenOpen=false;goTo(null);$("coachlist-msg").textContent=name+" is hidden. Click Hidden to find them again."});
+  return b;
+}
+
 /* ---------- To look at ---------- */
 
 // Ticked-off items are remembered on this computer. A new save or video brings the session back.
@@ -69,7 +86,7 @@ const DONE_KEY="rep-coach-done";
 const doneItems=()=>{const d=stored(localStorage,DONE_KEY);return Array.isArray(d.keys)?d.keys:[]};
 function inbox(){
   const items=[];
-  team.filter(t=>t.plan).forEach(t=>{
+  team.filter(t=>t.plan&&!isHidden(t)).forEach(t=>{
     standIn(t);
     ALL.forEach(s=>{const L=logs[s.id],clips=clipsNow(s);if(!L||(!L.savedAt&&!clips.length))return;
       const newest=Math.max(L.savedAt||0,...clips.map(c=>c.at||0));
@@ -88,7 +105,10 @@ function drawCoach(){
   const waiting=inbox(),t=team.find(x=>x.p.id===coAt);
   const side=(label,id,n)=>{const b=button("coperson",null,()=>goTo(id));add(b,el("span","",label),n?el("span","count",n):null);
     if(n)b.setAttribute("aria-label",label+", "+n+" to look at");if(id===coAt)b.setAttribute("aria-current","page");return b};
-  $("athletes").replaceChildren(side("Everyone",null,waiting.length),...team.map(x=>side(x.p.name,x.p.id,waiting.filter(i=>i.t===x).length)));
+  const away=team.filter(isHidden),open=hiddenOpen||!!t&&isHidden(t),more=away.length?button("link","Hidden ("+away.length+")",()=>{hiddenOpen=!open;if(t&&isHidden(t))goTo(null);else drawCoach();const m=$("co-hidden");if(m)m.focus({preventScroll:true})}):null;
+  if(more){more.id="co-hidden";more.setAttribute("aria-expanded",open)}
+  $("athletes").replaceChildren(side("Everyone",null,waiting.length),...team.filter(x=>!isHidden(x)).map(x=>side(x.p.name,x.p.id,waiting.filter(i=>i.t===x).length)),
+    ...(more?[more]:[]),...(open?away.map(x=>side(x.p.name,x.p.id,0)):[]));
   $("co-main").replaceChildren(...(t?onePerson(t,waiting):everyone(waiting)));
 }
 function goTo(id,item){
@@ -109,7 +129,9 @@ function everyone(waiting){
       el("span","said",i.notes||""));
     add(row,open,button("btn2","Done",()=>{tickOff([i.key]);drawCoach()}));list.append(row)});
   const table=el("div","coteam");
-  team.forEach(t=>{
+  const shown=team.filter(t=>!isHidden(t));
+  if(!shown.length&&team.length)table.append(el("p","sub","Everyone is hidden."));
+  shown.forEach(t=>{
     const row=button("corow",null,()=>goTo(t.p.id));
     if(!t.plan)add(row,el("b","",t.p.name),el("span","sub","No plan yet"));
     else{
@@ -135,10 +157,10 @@ function everyone(waiting){
 function onePerson(t,waiting){
   const top=add(el("section","cohead"),add(el("div"),el("h1","",t.p.name),el("p","sub",(t.plan?t.plan.block:"No plan yet")+" · Garmin data: "+(t.p.garmin_consent_at?"agreed "+dayName(new Date(t.p.garmin_consent_at)):"not agreed")+" · Agreement: "+dealState(t))));
   const agreement=button("btn2",t.deals.length?"Agreement":"Add agreement",()=>openDeals(t));
-  if(!t.plan)return [add(top,add(el("div","cobtns"),agreement))];   // an agreement can go out before the plan
+  if(!t.plan)return [add(top,add(el("div","cobtns"),agreement,hideButton(t)))];   // an agreement can go out before the plan
   standIn(t);
   top.append(add(el("div","cobtns"),button("btn2","Copy for Claude",()=>copyForClaude(t)),button("btn2","Import changes",()=>openImport(t)),
-    t.p.sees_readiness?button("btn2","Import Garmin",()=>openReadinessImport(t.p)):null,agreement,button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."}))));
+    t.p.sees_readiness?button("btn2","Import Garmin",()=>openReadinessImport(t.p)):null,agreement,button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."})),hideButton(t)));
   const weeks=el("div","coweeks");
   W.forEach((w,i)=>{const ss=w.d.flat().filter(s=>s.k!=="rest"),b=button("",null,()=>{coWk=i;coPick=null;drawCoach()});
     b.setAttribute("aria-pressed",i===coWk);add(b,el("b","","Week "+(i+1)),el("span","",weekDates(i)),el("span","",ss.filter(isLogged).length+" of "+ss.length+" logged"));weeks.append(b)});

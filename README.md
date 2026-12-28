@@ -76,6 +76,9 @@ Dashboard > open the athlete > **Copy for Claude**, and paste it into Claude cha
 
 Once you've changed a plan this way, don't run that athlete's original SQL file again: it would put the old plan back.
 
+## Hiding an athlete
+Dashboard > open the athlete > **Hide**. They leave the list, "This week" and "To look at", and their new logs won't show there. It's only remembered on that computer, and nothing changes in their app. **Hidden**, under the list, brings them back.
+
 ## Deleting an athlete
 Dashboard > open the athlete > **See what they see** > scroll to the bottom > type their name > **Delete everything**. This removes their login, plan, logs and videos for good. Copies you've saved to your computer aren't touched, so delete those yourself, including every backup file with them in. Then download a fresh backup.
 
