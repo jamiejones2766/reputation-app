@@ -12,6 +12,7 @@
   --ok:#14803a;
   --bad:#b3261e;
   --tint:#fff8b8;
+  --done:#dff3e4;          /* a finished set or block */
   --head:Figtree,system-ui,sans-serif;
 }
 
@@ -139,9 +140,25 @@ ol.steps li:not(:last-child)::after{content:"";position:absolute;left:12px;top:2
 /* One row per set: number, last time, today */
 .sets{margin-top:10px}
 .sets span{display:block;font-size:inherit;font-weight:600;color:var(--ink)}
-.sets label,.sets .top{display:grid;grid-template-columns:44px minmax(0,1fr) 124px;gap:8px}
-.sets label{align-items:center;margin-bottom:7px}
-.ex .sets label{font-size:16px;font-weight:600}
+.srow,.sets .top{display:grid;grid-template-columns:28px minmax(0,1fr) 104px 48px;gap:8px;padding:0 6px}
+.srow{align-items:center;margin-bottom:4px;padding-block:4px;border-radius:12px}
+.srow.on,.round.on,.ex.alldone,.super.alldone{background:var(--done)}
+.srow>span:first-child{text-align:center}
+.sets .top span:last-child{text-align:center}
+.tickset{display:grid;place-items:center;width:48px;height:48px;padding:0;background:#fff;border:1px solid var(--edge);border-radius:10px;color:#a3a39b}
+.tickset .ic{width:24px;height:24px;stroke-width:3}
+.tickset[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.read-only .tickset[aria-pressed=false]{visibility:hidden}
+.read-only .setbtns{display:none}
+.setbtns{display:flex;flex-wrap:wrap}
+.setbtns .link{font-size:15px}
+.exdone{display:none}
+.alldone>.exdone,.alldone>div>.exdone{display:flex;align-items:center;gap:6px;margin-bottom:4px;color:var(--ok);font-size:15px;font-weight:700}
+.exdone .ic{width:18px;height:18px;stroke-width:3}
+.ex.alldone{margin-inline:-10px;padding-inline:10px;border-radius:14px;border-top-color:transparent}
+.ex.alldone+.ex{border-top-color:transparent}
+.ex.alldone+.ex.alldone{margin-top:6px}
+.alldone .srow.on,.alldone .round.on{background:none}
 .sets em{font-style:normal;font-weight:500;color:var(--soft);overflow-wrap:anywhere}
 .sets .top{margin-bottom:5px}
 .sets .top span{font-size:13px;font-weight:400;color:var(--soft)}
@@ -154,10 +171,8 @@ ol.steps li:not(:last-child)::after{content:"";position:absolute;left:12px;top:2
 .super .ex+.ex{border-top:1px solid var(--line)}
 .tag{display:inline-grid;place-items:center;width:24px;height:24px;flex:none;border-radius:7px;background:var(--ink);color:#fff;font:700 14px/1 var(--head)}
 .super .ex .tag{margin-bottom:4px}
-.round{padding-top:12px}
-.round+.round{margin-top:6px}
-.round label{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;align-items:center}
-.round label{margin-top:6px;font-weight:600;line-height:1.3}
+.round{margin-inline:-8px;padding:10px 8px;border-radius:12px}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) 84px 48px;gap:8px;align-items:center;margin-top:6px;font-weight:600;line-height:1.3}
 .round .who{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 9px;align-items:center}
 .round em{grid-column:2;font-size:14px;font-style:normal;font-weight:400;color:var(--soft)}
 .round em:empty{display:none}

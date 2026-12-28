@@ -87,13 +87,19 @@ const weekDates=w=>{const a=dateOf(w,0),b=dateOf(w,6);return a.getDate()+(month(
 const withKg=v=>/^[\d. \/–]*\d$|^\d[\d. \/–]*–$/.test(v)?v+" kg":v;
 // Only a box that asks for kg gets "kg" after the number, not reps or help used
 const amount=(x,v)=>x.ph==="kg used"?withKg(String(v)):String(v);
-/* Weights per set. Every lift still saves one piece of text: "20" when all sets match, or "20 / 22.5 / 25".
-   A set left empty saves as a dash. */
-// Exercises next to each other with the same "ss" letter are a superset: one box per set for reps too, not just kg
-const setCount=x=>{const m=/^(\d+) x /.exec(x.s||"");return (x.ph==="kg used"||x.ss&&x.ph!=="notes")&&m&&+m[1]>1&&+m[1]<9?+m[1]:0};
-const joinSets=a=>{const v=a.map(t=>t.replace(/\s*\/\s*/g," ").trim());return !v.some(Boolean)?"":v.every(t=>t===v[0])?v[0]:v.map(t=>t||"–").join(" / ")};
-const splitSets=(v,n)=>{const p=v.split("/").map(t=>t.trim());if(p.length===1)return Array(n).fill(p[0]);
-  return Array.from({length:n},(_,k)=>k===n-1?p.slice(k).join(" "):p[k]||"").map(t=>t==="–"?"":t)};
+/* One box per set. Every exercise still saves one piece of text: "20" when all the planned sets match, or "20 / 22.5 / 25".
+   A set left empty saves as a dash. An extra set makes the list longer, and a removed one makes it shorter. */
+const UNIT={"kg used":"kg","reps done":"reps","secs held":"secs","help used":"help"},MAX_SETS=12;
+const unitOf=x=>UNIT[x.ph]||"reps";
+// How many sets are planned, or 0 if the exercise just has one box.
+// Exercises next to each other with the same "ss" letter are a superset
+const setCount=x=>{const m=/^(\d+) x /.exec(x.s||"");return (UNIT[x.ph]||x.ss&&x.ph!=="notes")&&m&&+m[1]>1&&+m[1]<9?+m[1]:0};
+const setParts=v=>(/^\d+(\.\d+)?(,\s+\d+(\.\d+)?)+$/.test(v.trim())?v.split(","):v.split("/")).map(t=>t.trim());
+const joinSets=(a,plan=a.length)=>{const v=a.map(t=>t.replace(/\s*\/\s*/g," ").trim());
+  while(v.length>plan&&!v[v.length-1])v.pop();        // an extra set nobody used
+  return !v.some(Boolean)?"":v.length===plan&&v.every(t=>t===v[0])?v[0]:v.map(t=>t||"–").concat(v.length===1&&plan>1?"–":[]).join(" / ")};
+// One value stands for every planned set, but not for extra ones
+const splitSets=(v,n,plan=n)=>{const p=setParts(v);return Array.from({length:n},(_,k)=>p.length===1?(k<plan?p[0]:""):p[k]||"").map(t=>t==="–"?"":t)};
 // The heaviest set as a number, or NaN if anything isn't a plain weight
 const topSet=v=>{const p=v.split("/").map(t=>t.trim()).filter(t=>t!=="–");return p.every(t=>/^\d+(\.\d+)?\s*(kg)?$/i.test(t))?Math.max(...p.map(parseFloat)):NaN};
 const runDist=s=>{const b=(s.blocks||[]).find(x=>x.t==="run");return b?b.dist:""};
@@ -122,23 +128,28 @@ function vidURL(x,s){
   return s.k==="strength"&&u&&/^https:\/\//.test(u)?u:"";
 }
 
+const DONE_TAG=`<span class="exdone">${icon("check")}Done</span>`;
 // One exercise with its log box. i is its position in the session, which is how weights are stored.
 function exHTML(x,s,i,tag=""){
   const fid=s.id+"-w"+i,url=vidURL(x,s),n=setCount(x);
   const name=url?`<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(x.n)}: watch on YouTube">${icon("play")}<span>${esc(x.n)}</span></a>`:n?`<b class="nm">${esc(x.n)}</b>`:`<label for="${fid}">${esc(x.n)}</label>`;
   return `<div class="ex${n||x.ph==="notes"||x.ph.length>10?" wide":""}">
-    <div>${tag?`<i class="tag">${tag}</i>`:""}${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
+    <div>${n&&!tag?DONE_TAG:""}${tag?`<i class="tag">${tag}</i>`:""}${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
     ${n&&tag?"":n?setsHTML(x,fid,n):`<input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">`}
     ${canSwap(s)?swapHTML(x,s.id+"-s"+i):""}
   </div>`;
 }
 // A superset, round by round: set 1 is A then B, then set 2, and so on. The boxes save in the same place as any other set
 function superHTML(list,s,first){
-  const T=list.map((x,k)=>({x,t:"ABCDEFGH"[k],fid:s.id+"-w"+(first+k),n:setCount(x)})),rounds=Math.max(0,...T.map(o=>o.n)),boxed=T.filter(o=>o.n);
-  return `<div class="super"><p class="sshead">Superset: ${T.map(o=>o.t).join(", then ")}, then rest</p>${T.map((o,k)=>exHTML(o.x,s,first+k,o.t)).join("")}
-    <div class="rounds">${Array.from({length:rounds},(_,r)=>`<div class="round"><p><b>Set ${r+1}</b></p>${boxed.filter(o=>r<o.n).map(o=>{const u=o.x.ph==="kg used"?"kg":"reps";
-      return `<label><span class="who"><i class="tag">${o.t}</i><span data-ssn="${o.fid}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${o.fid}"${u==="kg"?"":" data-plain"}></em></span><input data-set="${o.fid}" aria-label="${esc(o.x.n)}, set ${r+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off"></label>`}).join("")}</div>`).join("")}</div>
-    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every set</button><input type="hidden" id="${o.fid}">`).join("")}</div>`;
+  const T=list.map((x,k)=>({x,t:"ABCDEFGH"[k],fid:s.id+"-w"+(first+k),n:setCount(x)})),boxed=T.filter(o=>o.n),ids=boxed.map(o=>o.fid);
+  boxed.forEach(o=>{SETS[o.fid]={s,x:o.x,i:+o.fid.split("-w").pop(),plan:o.n,n:o.n,tag:o.t,group:ids}});
+  return `<div class="super">${boxed.length?DONE_TAG:""}<p class="sshead">Superset: ${T.map(o=>o.t).join(", then ")}, then rest</p>${T.map((o,k)=>exHTML(o.x,s,first+k,o.t)).join("")}
+    ${boxed.length?`<div class="rounds" id="${ids[0]}-rows">${roundsHTML(ids)}</div>
+    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every set</button><input type="hidden" id="${o.fid}">`).join("")}${setBtns(ids[0])}`:""}</div>`;
+}
+function roundsHTML(ids){
+  return Array.from({length:Math.max(...ids.map(f=>SETS[f].n))},(_,r)=>`<div class="round"><p><b>Set ${r+1}</b></p>${ids.filter(f=>r<SETS[f].n).map(f=>{const o=SETS[f],u=unitOf(o.x);
+    return `<div class="rrow"><span class="who"><i class="tag">${o.tag}</i><span data-ssn="${f}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${f}"${u==="kg"?"":" data-plain"}></em></span>${setBox(f,o.x,r,u)}</div>`}).join("")}</div>`).join("");
 }
 function itemsHTML(items,s,first){
   let out="";
@@ -162,26 +173,95 @@ function paintSwap(id,open){
   document.querySelectorAll(`[data-ssn="${id.replace(/-s(\d+)$/,"-w$1")}"]`).forEach(x=>{x.textContent=on?e.value.trim():x.dataset.name});
 }
 
-// One box per set. The hidden input holds them joined together, which is what gets saved.
+/* ---------- One row per set: a box, a tick, and Add or Remove set ---------- */
+
+const SETS={};                            // what each set of boxes is for, by field ID. n is how many rows are showing
+const setBox=(fid,x,k,u)=>`<input data-set="${fid}" aria-label="${esc(x.n)}, set ${k+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off"><button type="button" class="tickset" data-tick="${fid}" data-k="${k}" aria-pressed="false" aria-label="${esc(x.n)}, set ${k+1} done">${icon("check")}</button>`;
+const setBtns=fid=>`<div class="setbtns"><button type="button" class="link" data-addset="${fid}">Add set</button><button type="button" class="link" data-cutset="${fid}">Remove set</button></div>`;
+// The hidden input holds the sets joined together, which is what gets saved.
 function setsHTML(x,fid,n){
-  return `<div class="sets"><div class="top" aria-hidden="true"><span>Set</span><span data-lasthead="${fid}"></span><span>Today, kg</span></div>${Array.from({length:n},(_,k)=>`<label><span>${k+1}</span><em data-last="${fid}"></em><input data-set="${fid}" aria-label="${esc(x.n)}, set ${k+1}, kg" placeholder="kg" maxlength="12" autocomplete="off"></label>`).join("")}</div>
-    <button type="button" class="link same" data-same="${fid}" hidden>Same weight for every set</button><input type="hidden" id="${fid}">`;
+  const u=unitOf(x),s=ALL.find(o=>fid.startsWith(o.id+"-"));SETS[fid]={s,x,i:+fid.split("-w").pop(),plan:n,n,group:null};
+  return `<div class="sets"><div class="top" aria-hidden="true"><span>Set</span><span data-lasthead="${fid}"></span><span>Today, ${u}</span><span>Done</span></div><div id="${fid}-rows">${rowsHTML(fid)}</div></div>
+    <button type="button" class="link same" data-same="${fid}" hidden>Same ${u==="kg"?"weight ":""}for every set</button><input type="hidden" id="${fid}">${setBtns(fid)}`;
+}
+function rowsHTML(fid){
+  const o=SETS[fid],u=unitOf(o.x);
+  return Array.from({length:o.n},(_,k)=>`<div class="srow"><span>${k+1}</span><em data-last="${fid}"${u==="kg"?"":" data-plain"}></em>${setBox(fid,o.x,k,u)}</div>`).join("");
 }
 const setBoxes=fid=>[...document.querySelectorAll(`[data-set="${fid}"]`)];
 // Offer to copy set 1 across while the other sets are empty
 function paintSame(fid){
   const b=setBoxes(fid);if(!b.length)return;
-  document.querySelector(`[data-same="${fid}"]`).hidden=!canLog()||!b[0].value.trim()||b.slice(1).some(e=>e.value.trim());
+  document.querySelector(`[data-same="${fid}"]`).hidden=!canLog()||b.length<2||!b[0].value.trim()||b.slice(1).some(e=>e.value.trim());
+}
+
+/* Ticks and the number of rows are only kept on the phone, never in the log: {n: rows, t: ticks, v: the text they go with}.
+   If the text has changed since, say on another phone, they're worked out again from what was logged. */
+let marks={};
+const marksKey=()=>"rep-ticks:"+athlete.id+":"+plan.id;
+function setState(fid){
+  const v=$(fid).value,m=marks[fid],p=setParts(v),n=m&&m.v===v?m.n:p.length>1?p.length:SETS[fid].plan;
+  if(m&&m.v===v&&m.t)return {n,t:m.t};
+  const saved=!(fid in drafts)&&isLogged(SETS[fid].s);   // no ticks used: a set with something logged counts as done
+  return {n,t:splitSets(v,n,SETS[fid].plan).map(x=>saved&&!!x)};
+}
+// Save what's in the boxes, with the ticks that go with it
+function putSets(fid,vals,t){
+  const e=$(fid),was=e.value;e.value=joinSets(vals,SETS[fid].plan);
+  marks[fid]={n:vals.length,t:t.some(Boolean)?t:null,v:e.value};
+  if(canLog())localStorage.setItem(marksKey(),JSON.stringify(marks));
+  if(e.value!==was)e.dispatchEvent(new Event("input",{bubbles:true}));
+}
+// Tapping the tick on an empty set fills it in: the set above, then the planned reps, then last time
+function likelySet(fid,k){
+  const x=SETS[fid].x,above=setBoxes(fid).slice(0,k).map(b=>b.value.trim()).filter(Boolean).pop();if(above)return above;
+  const plan=unitOf(x)==="kg"||unitOf(x)==="help"?null:/^\d+ x (\d+)(?!\d*\s*-)(?!\d)/.exec(x.s);if(plan)return plan[1];
+  const c=document.querySelectorAll(`[data-last="${fid}"]`)[k];return c?c.textContent.replace(/ kg$/,"").slice(0,12):"";
+}
+function tickSet(fid,k){
+  const t=[...setState(fid).t],b=setBoxes(fid);t[k]=!t[k];
+  if(t[k]&&!b[k].value.trim())b[k].value=likelySet(fid,k);
+  putSets(fid,b.map(x=>x.value),t);paintDone(fid);paintSame(fid);
+}
+// A superset adds or removes a whole round
+function changeSets(first,by){
+  const ids=SETS[first].group||[first],top=Math.max(...ids.map(f=>SETS[f].n));
+  if(top+by<1||top+by>MAX_SETS)return;
+  ids.filter(f=>SETS[f].n===top).forEach(f=>{
+    const vals=setBoxes(f).map(b=>b.value),t=[...setState(f).t];
+    if(by>0){vals.push("");t.push(false)}else{vals.pop();t.length=vals.length}
+    SETS[f].n=vals.length;putSets(f,vals,t)});
+  drawRows(first);
+}
+function drawRows(fid){
+  const o=SETS[fid],ids=o.group||[fid];
+  $(ids[0]+"-rows").innerHTML=o.group?roundsHTML(ids):rowsHTML(fid);
+  ids.forEach(f=>{const q=SETS[f];splitSets($(f).value,q.n,q.plan).forEach((v,k)=>{setBoxes(f)[k].value=v});
+    if(q.s.k==="strength")paintPrev(q.s,q.i);if(q.group&&$(q.s.id+"-s"+q.i))paintSwap(q.s.id+"-s"+q.i);
+    paintSame(f);paintDone(f)});
+  $(ids[0]+"-rows").querySelectorAll("input,button").forEach(e=>{e.disabled=!canLog()});
+}
+// Shade each set that's ticked, and the whole block once every set is
+function paintDone(fid){
+  const o=SETS[fid],ids=o.group||[fid],t=setState(fid).t;
+  document.querySelectorAll(`[data-tick="${fid}"]`).forEach((b,k)=>{b.setAttribute("aria-pressed",!!t[k]);b.parentElement.classList.toggle("on",!!t[k])});
+  const rows=$(ids[0]+"-rows"),ticks=[...rows.querySelectorAll("[data-tick]")];
+  rows.querySelectorAll(".round").forEach(r=>r.classList.toggle("on",[...r.querySelectorAll("[data-tick]")].every(b=>b.getAttribute("aria-pressed")==="true")));
+  rows.closest(o.group?".super":".ex").classList.toggle("alldone",ticks.every(b=>b.getAttribute("aria-pressed")==="true"));
+  const n=Math.max(...ids.map(f=>SETS[f].n)),box=rows.closest(o.group?".super":".ex"),cut=box.querySelector("[data-cutset]");
+  delete cut.dataset.sure;cut.textContent="Remove set";cut.hidden=n<2;box.querySelector("[data-addset]").hidden=n>=MAX_SETS;
 }
 function paintSets(fid){
   const b=setBoxes(fid);if(!b.length||b.includes(document.activeElement))return;
-  splitSets($(fid).value,b.length).forEach((v,k)=>{b[k].value=v});paintSame(fid);
+  const o=SETS[fid],n=setState(fid).n;
+  if(n!==o.n){o.n=n;drawRows(fid);return}
+  splitSets($(fid).value,n,o.plan).forEach((v,k)=>{b[k].value=v});paintSame(fid);paintDone(fid);
 }
 
 // Last time's weights, one beside each set
 function paintLast(fid,p){
   const cells=[...document.querySelectorAll(`[data-last="${fid}"]`)];if(!cells.length)return;
-  const v=p?splitSets(p.v,cells.length):[];
+  const v=p?splitSets(p.v,cells.length,SETS[fid].plan):[];
   cells.forEach((c,k)=>{c.textContent=v[k]?v[k]+(/^[\d.]+$/.test(v[k])&&!("plain" in c.dataset)?" kg":""):""});
   const head=document.querySelector(`[data-lasthead="${fid}"]`);if(head)head.textContent=p?"Last time":"";   // a superset says it beside each set
 }
@@ -472,7 +552,7 @@ function applyAccess(){
   // Coach view, or no consent yet: everything shows, nothing can be changed
   const ok=canLog();
   document.body.classList.toggle("can-upload",ok);document.body.classList.toggle("read-only",!ok);
-  document.querySelectorAll("#days input,#days textarea,#days [data-pick],#days [data-save],#days [data-swap]").forEach(e=>e.disabled=!ok);
+  document.querySelectorAll("#days input,#days textarea,#days [data-pick],#days [data-save],#days [data-swap],#days [data-tick]").forEach(e=>e.disabled=!ok);
 }
 
 // What to tell her when something doesn't save
@@ -604,6 +684,12 @@ document.addEventListener("click",e=>{
   const sm=hit("data-same");if(sm){
     const b=setBoxes(sm.dataset.same);b.forEach(x=>{x.value=b[0].value});
     b[0].dispatchEvent(new Event("input",{bubbles:true}));return}
+  const tk=hit("data-tick");if(tk){tickSet(tk.dataset.tick,+tk.dataset.k);return}
+  const ad=hit("data-addset");if(ad){changeSets(ad.dataset.addset,1);return}
+  const ct=hit("data-cutset");if(ct){       // ask first if there's something in the set that would go
+    const f=ct.dataset.cutset,ids=SETS[f].group||[f],n=Math.max(...ids.map(i=>SETS[i].n));
+    if(!ct.dataset.sure&&ids.some(i=>SETS[i].n===n&&setBoxes(i)[n-1].value.trim())){ct.dataset.sure=1;ct.textContent="Tap again to remove set "+n;return}
+    changeSets(f,-1);return}
   const go=hit("data-go");if(go){openSession(go.dataset.go);return}
   const pk=hit("data-pick");if(pk){         // tap again to clear
     const i=$(pk.dataset.pick);i.value=i.value===pk.dataset.v?"":pk.dataset.v;paintPick(i.id);
@@ -618,8 +704,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("input",e=>{
   if(e.target.dataset.set){                 // a set box: update the joined value, which then counts as typed
-    const fid=e.target.dataset.set;$(fid).value=joinSets(setBoxes(fid).map(b=>b.value));paintSame(fid);
-    $(fid).dispatchEvent(new Event("input",{bubbles:true}));return}
+    const fid=e.target.dataset.set;putSets(fid,setBoxes(fid).map(b=>b.value),setState(fid).t);paintSame(fid);paintDone(fid);return}
   if(!e.target.id||!/^w\d+-/.test(e.target.id))return;
   drafts[e.target.id]=e.target.value;keepDrafts();
   const s=ALL.find(x=>e.target.id.startsWith(x.id+"-"));
@@ -695,7 +780,7 @@ async function openAthlete(p){
 
 async function openPlan(p,seen={}){
   usePlan(p);
-  logs={};own=[];busy={};notice={};drafts=canLog()?stored(localStorage,draftKey()):{};
+  logs={};own=[];busy={};notice={};drafts=canLog()?stored(localStorage,draftKey()):{};marks=canLog()?stored(localStorage,marksKey()):{};
   if(seen.plan===p.id&&W[seen.cur])cur=seen.cur;
   $("intro").textContent=settings.intro||"";$("intro").hidden=!settings.intro;
   $("blockpick").hidden=plans.length<2;
@@ -749,7 +834,7 @@ document.querySelectorAll("[data-logout]").forEach(b=>b.addEventListener("click"
   const keys=Object.keys(localStorage).filter(k=>k.startsWith("rep-drafts:"));
   if(keys.length&&!b.dataset.sure){b.dataset.sure=1;b.textContent="You have unsaved notes. Log out and lose them?";return}
   delete b.dataset.sure;b.textContent="Log out";
-  keys.forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem("rep-view");
+  keys.concat(Object.keys(localStorage).filter(k=>k.startsWith("rep-ticks:"))).forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem("rep-view");
   await Data.logOut();location.reload();
 }));
 $("retry").addEventListener("click",boot);
