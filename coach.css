@@ -69,7 +69,7 @@
 .dot i{display:block}
 .dot .tile{width:32px;height:32px;border-radius:9px}
 .dot .tile .ic{width:20px;height:20px}
-.dot .quiet{background:none;color:#73736c}
+.dot .quiet{background:none;color:#67675f}
 .late .tile{background:none;border:2px dashed var(--bad);color:var(--bad)}
 .coopen:hover,.corow:hover,.cocard:hover{background:var(--panel2)}
 
@@ -105,7 +105,7 @@
 #co-main table{table-layout:auto}
 #co-main thead th{border:0;color:var(--soft);font-size:14px;font-weight:500}
 #co-main tbody th{width:auto;padding-block:11px;border-top:1px solid var(--line);color:var(--ink);font-size:16px;font-weight:500}
-#co-main .none{color:#73736c}
+#co-main .none{color:#67675f}
 
 @media(min-width:900px){
   .dash{grid-template-columns:230px minmax(0,1fr);gap:32px;max-width:1500px;margin:auto;padding:28px 32px 60px}
