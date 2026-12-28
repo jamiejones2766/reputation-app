@@ -76,6 +76,9 @@ Dashboard > open the athlete > **Copy for Claude**, and paste it into Claude cha
 
 Once you've changed a plan this way, don't run that athlete's original SQL file again: it would put the old plan back.
 
+## Setting a session time
+On an athlete's page, click a session, then **Set time**. It only changes the line under the session's title. Logged sessions can't be changed, and the app doesn't send the athlete a message.
+
 ## Hiding an athlete
 Dashboard > open the athlete > **Hide**. They leave the list, "This week" and "To look at", and their new logs won't show there. It's only remembered on that computer, and nothing changes in their app. **Hidden**, under the list, brings them back.
 

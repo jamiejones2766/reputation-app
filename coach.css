@@ -128,3 +128,12 @@
   .tally{text-align:left}
   .cosplit{grid-template-columns:minmax(0,1fr) 320px}
 }
+
+/* ---------- Set time ---------- */
+.cotime{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0}
+.cotime p{margin:0;overflow-wrap:anywhere}
+.cotime form{width:100%;max-width:440px}
+.cotime label{display:block;margin-bottom:6px;font-weight:600}
+.cotime .cobtns{margin-top:10px}
+.cotime .msg:empty{display:none}
+.cotime .main{width:auto;min-height:46px;margin:0;padding:8px 18px;font-size:16px}

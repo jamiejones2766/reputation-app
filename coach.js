@@ -173,6 +173,7 @@ function onePerson(t,waiting){
       if(s.k==="rest"){col.append(withIcon(el("p","corest","Rest"),"rest"));return}
       const L=logs[s.id],done=isLogged(s);
       const c=pickCard(s.id,s.k+(done?" on":""),done?"check":s.k,s.title);
+      if(s.k==="coach"&&s.when)add(c,el("span","state",s.when));
       add(c,el("span","state"+(done?" ok":""),done?"Logged":isPast(s)?"Not logged":"Planned"));
       if(done)add(c,add(el("span","state"),"Effort "+(L.effort??"–")+" · ",niggle(L.niggle,true)));
       if(clipCount(s))c.append(withIcon(el("span","state vids",clipCount(s)),"video"));
@@ -203,6 +204,7 @@ function detail(item){
   const s=ALL.find(o=>o.id===coPick);if(!s)return add(box,el("p","sub","Nothing planned this week."));
   const L=logs[s.id],done=isLogged(s);
   add(box,el("h2","",s.title),el("p","sub",dayName(dateOf(s.w,dayIndex(s)))+" · "+(done?"Logged "+dayName(new Date(L.savedAt)):"Not logged yet")));
+  box.append(timeRow(s));
   if(done)add(box,stats([["Effort",L.effort],["Niggles",L.niggle],["Score",L.score]]),el("h3","","Notes"),el("p","said",L.notes||"No notes."));
   const clips=clipsOf(s);
   if(clips.length)add(box,el("h3","",clips.every(c=>/^image/.test(c.type||""))?"Photos":"Videos"),add(el("div","clips"),...clips.map(c=>clipEl(c,s))));
@@ -213,6 +215,43 @@ function detail(item){
   }
   const run=(s.blocks||[]).find(b=>b.t==="run");if(run)add(box,el("h3","","Planned run"),el("p","",run.kind+", "+run.dist+". "+run.target));
   return box;
+}
+/* ---------- Set time: the line under a session's title, like "4 to 5pm at Raw" ---------- */
+
+let timeEdit=null;                        // {id, plan, text, busy, msg} while the box is open. Kept here so a redraw doesn't lose the typing
+function timeRow(s){
+  const t=team.find(x=>x.plan&&x.plan.id===plan.id),row=el("div","cotime"),open=timeEdit&&timeEdit.id===s.id&&timeEdit.plan===plan.id;
+  if(!open){
+    add(row,el("p","",s.when?"Time: "+s.when:"No time set"));
+    if(!isLogged(s)&&!clipsOf(s).length)row.append(button("btn2",s.when?"Change time":"Set time",()=>{timeEdit={id:s.id,plan:plan.id,text:s.when||"",msg:""};drawCoach();$("time-text").focus();$("time-text").select()}));
+    return row;
+  }
+  const form=el("form"),label=el("label","","Time, as "+athlete.name+" will see it"),i=el("input"),save=el("button","btn2 main",timeEdit.busy?"Saving…":"Save time"),no=button("btn2","Cancel",()=>{timeEdit=null;drawCoach()}),m=el("p","msg",timeEdit.msg);
+  i.id=label.htmlFor="time-text";i.maxLength=80;i.autocomplete="off";i.placeholder="like 4 to 5pm at Raw";i.value=timeEdit.text;m.id="time-msg";m.setAttribute("role","status");
+  i.disabled=save.disabled=no.disabled=!!timeEdit.busy;
+  i.addEventListener("input",()=>{timeEdit.text=i.value});
+  form.addEventListener("submit",e=>{e.preventDefault();saveTime(t,s)});
+  return add(row,add(form,label,i,add(el("div","cobtns"),save,no),m));
+}
+async function saveTime(t,s){
+  const mine=timeEdit,text=mine.text.trim().replace(/\s+/g," "),say=x=>{mine.busy=false;mine.msg=x;if(timeEdit===mine)drawCoach()};
+  if(mine.busy)return;
+  if(text===(s.when||"")){timeEdit=null;drawCoach();return}
+  mine.busy=true;mine.msg="";drawCoach();
+  const [w,d,n]=[s.w,dayIndex(s),+s.id.split("-")[2]];
+  try{
+    const was=((await Data.plans(t.p.id)).find(x=>x.id===t.plan.id)||{}).data,old=was&&was[w].d[d][n];
+    if(!old||old.title!==s.title||(old.when||"")!==(s.when||"")){say("The plan has changed since you opened it. Refresh the page and try again.");return}
+    const now=structuredClone(was),x=now[w].d[d][n];if(text)x.when=text;else delete x.when;   // nothing else in the plan is touched
+    await Data.changePlan(t.plan.id,was,now);
+    t.plan={...t.plan,data:now};t.plans=(t.plans||[]).map(p=>p.id===t.plan.id?t.plan:p);
+    if(timeEdit===mine)timeEdit=null;
+    drawCoach();$("coachlist-msg").textContent="Time saved. "+t.p.name+" will see it the next time they open the app.";
+  }catch(e){
+    say(/already logged/i.test(e.message)?"That session has just been logged, so its time can't change."
+      :/changed since/.test(e.message)?"The plan has changed since you opened it. Refresh the page and try again."
+      :"The time wasn't saved. Check your connection and try again.");
+  }
 }
 function grid(head,rows){
   const tr=(cells,tag)=>add(el("tr"),...cells.map((c,i)=>{const e=el(tag==="th"||!i?"th":"td",c==="–"?"none":"",c);e.scope=tag==="th"?"col":"row";if(e.tagName==="TD")e.removeAttribute("scope");return e}));
