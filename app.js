@@ -147,9 +147,16 @@ function superHTML(list,s,first){
     ${boxed.length?`<div class="rounds" id="${ids[0]}-rows">${roundsHTML(ids)}</div>
     ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every set</button><input type="hidden" id="${o.fid}">`).join("")}${setBtns(ids[0])}`:""}</div>`;
 }
+// Which sets go in which round. Planned sets keep their place, and an added round has every exercise in it,
+// even when one was planned for fewer sets than the other
+function roundsOf(ids){
+  const top=Math.max(...ids.map(f=>SETS[f].plan)),out=[];
+  ids.forEach(f=>{const {n,plan}=SETS[f];for(let k=0;k<n;k++){const r=k<plan?k:top+k-plan;(out[r]=out[r]||[]).push([f,k])}});
+  return out.filter(Boolean);
+}
 function roundsHTML(ids){
-  return Array.from({length:Math.max(...ids.map(f=>SETS[f].n))},(_,r)=>`<div class="round"><p><b>Set ${r+1}</b></p>${ids.filter(f=>r<SETS[f].n).map(f=>{const o=SETS[f],u=unitOf(o.x);
-    return `<div class="rrow"><span class="who"><i class="tag">${o.tag}</i><span data-ssn="${f}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${f}"${u==="kg"?"":" data-plain"}></em></span>${setBox(f,o.x,r,u)}</div>`}).join("")}</div>`).join("");
+  return roundsOf(ids).map((list,r)=>`<div class="round"><p><b>Set ${r+1}</b></p>${list.map(([f,k])=>{const o=SETS[f],u=unitOf(o.x);
+    return `<div class="rrow"><span class="who"><i class="tag">${o.tag}</i><span data-ssn="${f}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${f}"${u==="kg"?"":" data-plain"}></em></span>${setBox(f,o.x,k,u,r)}</div>`}).join("")}</div>`).join("");
 }
 function itemsHTML(items,s,first){
   let out="";
@@ -176,7 +183,7 @@ function paintSwap(id,open){
 /* ---------- One row per set: a box, a tick, and Add or Remove set ---------- */
 
 const SETS={};                            // what each set of boxes is for, by field ID. n is how many rows are showing
-const setBox=(fid,x,k,u)=>`<input data-set="${fid}" aria-label="${esc(x.n)}, set ${k+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off"><button type="button" class="tickset" data-tick="${fid}" data-k="${k}" aria-pressed="false" aria-label="${esc(x.n)}, set ${k+1} done">${icon("check")}</button>`;
+const setBox=(fid,x,k,u,r=k)=>`<input data-set="${fid}" aria-label="${esc(x.n)}, set ${r+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off"><button type="button" class="tickset" data-tick="${fid}" data-k="${k}" aria-pressed="false" aria-label="${esc(x.n)}, set ${r+1} done">${icon("check")}</button>`;
 const setBtns=fid=>`<div class="setbtns"><button type="button" class="link" data-addset="${fid}">Add set</button><button type="button" class="link" data-cutset="${fid}">Remove set</button></div>`;
 // The hidden input holds the sets joined together, which is what gets saved.
 function setsHTML(x,fid,n){
@@ -225,12 +232,15 @@ function tickSet(fid,k){
 }
 // A superset adds or removes a whole round
 function changeSets(first,by){
-  const ids=SETS[first].group||[first],top=Math.max(...ids.map(f=>SETS[f].n));
-  if(top+by<1||top+by>MAX_SETS)return;
-  ids.filter(f=>SETS[f].n===top).forEach(f=>{
-    const vals=setBoxes(f).map(b=>b.value),t=[...setState(f).t];
-    if(by>0){vals.push("");t.push(false)}else{vals.pop();t.length=vals.length}
-    SETS[f].n=vals.length;putSets(f,vals,t)});
+  const ids=SETS[first].group||[first],R=roundsOf(ids),top=Math.max(...ids.map(f=>SETS[f].plan)),want={};
+  if(R.length+by<1||R.length+by>MAX_SETS)return;
+  if(by<0)R[R.length-1].forEach(([f,k])=>{want[f]=k});
+  else if(R.length<top)ids.forEach(f=>{if(SETS[f].plan>R.length)want[f]=R.length+1});    // put back a planned set
+  else{const extra=Math.max(0,...ids.map(f=>SETS[f].n-SETS[f].plan))+1;ids.forEach(f=>{want[f]=SETS[f].plan+extra})}
+  Object.keys(want).forEach(f=>{
+    const vals=setBoxes(f).map(b=>b.value),t=[...setState(f).t],n=want[f];
+    while(vals.length<n){vals.push("");t.push(false)}
+    vals.length=t.length=n;SETS[f].n=n;putSets(f,vals,t)});
   drawRows(first);
 }
 function drawRows(fid){
@@ -248,7 +258,7 @@ function paintDone(fid){
   const rows=$(ids[0]+"-rows"),ticks=[...rows.querySelectorAll("[data-tick]")];
   rows.querySelectorAll(".round").forEach(r=>r.classList.toggle("on",[...r.querySelectorAll("[data-tick]")].every(b=>b.getAttribute("aria-pressed")==="true")));
   rows.closest(o.group?".super":".ex").classList.toggle("alldone",ticks.every(b=>b.getAttribute("aria-pressed")==="true"));
-  const n=Math.max(...ids.map(f=>SETS[f].n)),box=rows.closest(o.group?".super":".ex"),cut=box.querySelector("[data-cutset]");
+  const n=roundsOf(ids).length,box=rows.closest(o.group?".super":".ex"),cut=box.querySelector("[data-cutset]");
   delete cut.dataset.sure;cut.textContent="Remove set";cut.hidden=n<2;box.querySelector("[data-addset]").hidden=n>=MAX_SETS;
 }
 function paintSets(fid){
@@ -687,8 +697,8 @@ document.addEventListener("click",e=>{
   const tk=hit("data-tick");if(tk){tickSet(tk.dataset.tick,+tk.dataset.k);return}
   const ad=hit("data-addset");if(ad){changeSets(ad.dataset.addset,1);return}
   const ct=hit("data-cutset");if(ct){       // ask first if there's something in the set that would go
-    const f=ct.dataset.cutset,ids=SETS[f].group||[f],n=Math.max(...ids.map(i=>SETS[i].n));
-    if(!ct.dataset.sure&&ids.some(i=>SETS[i].n===n&&setBoxes(i)[n-1].value.trim())){ct.dataset.sure=1;ct.textContent="Tap again to remove set "+n;return}
+    const f=ct.dataset.cutset,R=roundsOf(SETS[f].group||[f]),n=R.length;
+    if(!ct.dataset.sure&&R[n-1].some(([i,k])=>setBoxes(i)[k].value.trim())){ct.dataset.sure=1;ct.textContent="Tap again to remove set "+n;return}
     changeSets(f,-1);return}
   const go=hit("data-go");if(go){openSession(go.dataset.go);return}
   const pk=hit("data-pick");if(pk){         // tap again to clear
