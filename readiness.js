@@ -2,7 +2,7 @@
    Numbers are pasted in from Claude chat, either here or from the athlete's page in the dashboard.
    Everyone else keeps the plain Readiness tab with no numbers. */
 
-let nights=[],nightAt=null;               // oldest first, and the date picked on screen
+let nights=[],nightAt=null,rdAsk=0;               // oldest first, and the date picked on screen
 const LEARN=14;                           // nights needed before the app says what's normal
 const nightDay=n=>+parseDay(n.day);
 const hm=m=>{m=Math.round(m);return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m"};
@@ -22,6 +22,7 @@ function normal(m,n){
 const MIN_SCORE=60;                       // a Garmin sleep score under this counts as a bad night
 // The rule: one warning sign means go easy, two or more mean rest
 function readNight(n){
+  if(n.call)return n.call;
   const r=normal(MEASURES[1],n),h=normal(MEASURES[2],n),signs=[];
   if(n.rhr==null||n.hrv==null||!r||!h)return {c:"none",title:"Not sure yet",why:n.rhr==null||n.hrv==null?"Some of this night's numbers are missing, so go by how you feel.":"The app needs at least "+LEARN+" earlier nights to know your normal."};
   if(n.sleep_score!=null&&n.sleep_score<MIN_SCORE)signs.push("you slept badly");
@@ -32,13 +33,61 @@ function readNight(n){
   return signs.length>1?{c:"restd",title:"Rest",why:why+"Take the day off or just walk."}:{c:"easy",title:"Go easy",why:why+"Do the session, but keep the effort down."};
 }
 
+/* ---------- Daily files from Claude chat ---------- */
+
+// An athlete with a link in config.js gets their nights from one public file a day, so there's nothing to import.
+// Each file also has Claude's verdict. The file is only ever shown as text, and its numbers are checked like an import.
+const FEED_DAYS=14,feedKept={};            // files already read, by address. Only finished past days are kept
+const feedOf=p=>p.garmin_consent_at&&(CONFIG.readinessFeeds||{})[p.id.slice(0,8)]||"";
+const CALLS={hold:["easy","Hold"],shorten:["easy","Shorten"],rest:["restd","Rest"],stop:["restd","Stop"],go:["train","Train as planned"],train:["train","Train as planned"],proceed:["train","Train as planned"],ok:["train","Train as planned"],green:["train","Train as planned"]};
+const plainText=(v,max)=>typeof v==="string"?v.trim().replace(/\s+/g," ").slice(0,max):"";
+function readFeed(f,day){
+  if(!f||f.date!==day)return null;                                                        // the wrong day's file is ignored
+  const num=(v,lo,hi)=>typeof v==="number"&&v>=lo&&v<=hi?Math.round(v):null;
+  const n={day,sleep_min:num(f.sleep_min,0,1440),sleep_score:num(f.sleep_score,0,100),rhr:num(f.rhr_bpm,20,150),hrv:num(f.hrv_ms,1,400)};
+  const word=plainText(f.verdict,30).toLowerCase(),known=Object.hasOwn(CALLS,word)?CALLS[word]:null;let head=plainText(f.headline,200);
+  if(!known)return {n,call:null};                                                          // such as info_only or pending_sync: the app's own rule is used
+  if(head.toLowerCase().startsWith(known[1].toLowerCase()+":"))head=head.slice(known[1].length+1).trim();
+  const at=new Date(f.generated_at),why=(Array.isArray(f.reasons)?f.reasons:[]).slice(0,6).map(t=>plainText(t,300)).filter(Boolean);
+  return {n,call:{c:known[0],title:known[1],why:head&&head[0].toUpperCase()+head.slice(1),reasons:why,from:"From Claude chat"+(isNaN(at)?"":", "+at.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}))}};
+}
+async function feedDay(url,day){
+  const at=url+day+".json";if(feedKept[at])return feedKept[at];
+  const r=await fetch(at,{signal:AbortSignal.timeout(6000),credentials:"omit",referrerPolicy:"no-referrer"});
+  if(r.status===404)return null;if(!r.ok)throw new Error("feed "+r.status);
+  let got=null;try{got=readFeed(await r.json(),day)}catch(e){}                             // a broken file counts as no file
+  if(got&&got.call&&day<isoDay(today))feedKept[at]=got;
+  return got;
+}
+// Adds the files to the nights already stored. Stored numbers always win, so a file only fills gaps
+async function addFeed(who,stored){
+  const url=feedOf(who),days=Array.from({length:FEED_DAYS},(_,i)=>{const d=new Date(today);d.setDate(d.getDate()-i);return isoDay(d)});
+  let failed=0;const got=(await Promise.all(days.map(d=>feedDay(url,d).catch(()=>{failed++;return null})))).filter(Boolean),fresh=[],by=new Map(stored.map(n=>[n.day,{...n}]));
+  for(const {n,call} of got){
+    const old=by.get(n.day),now={day:n.day};let more=false;
+    for(const k of ["sleep_min","sleep_score","rhr","hrv"]){now[k]=old&&old[k]!=null?old[k]:n[k];if(now[k]!==(old&&old[k]!=null?old[k]:null))more=true}
+    if(!old&&now.sleep_min==null&&now.rhr==null&&now.hrv==null)continue;                   // nothing synced from Garmin yet
+    if(more)fresh.push(now);
+    by.set(n.day,{...now,call});
+  }
+  return {list:[...by.values()].sort((a,b)=>a.day<b.day?-1:1),fresh,failed};
+}
+
 async function loadReadiness(){
   const who=athlete,on=!!who.sees_readiness;
   $("rd").hidden=!on;$("rd-card").hidden=on&&!canLog();$("rd-later").hidden=on;$("rd-import").hidden=!on||!canLog();
   if(!on)return;
   const show=nights.of===who.id;if(!show){nights=[];nightAt=null;$("rd-show").hidden=true;$("rd-msg").textContent="Loading…"}
-  try{const got=await Data.readiness(who.id);if(athlete!==who)return;nights=got;nights.of=who.id;$("rd-msg").textContent="";drawReadiness()}
-  catch(e){if(athlete===who)$("rd-msg").textContent="Couldn't load your numbers. Check your connection and try again."}
+  const ask=++rdAsk,left=()=>athlete!==who||ask!==rdAsk;let got,feed=null;                  // left: they moved on, or it's loading again
+  try{got=await Data.readiness(who.id)}
+  catch(e){if(!left())$("rd-msg").textContent="Couldn't load your numbers. Check your connection and try again.";return}
+  if(feedOf(who)&&!left())feed=await addFeed(who,got);                                     // before drawing, so the verdict doesn't flip on screen
+  if(left())return;
+  if(nights.length&&nightAt===nights[nights.length-1].day)nightAt=null;                      // they were on the newest night, so move to today's
+  nights=feed?feed.list:got;nights.of=who.id;$("rd-msg").textContent="";drawReadiness();
+  if(!feed)return;
+  if(feed.failed)$("rd-msg").textContent="Couldn't get the latest from Claude chat. Tap Readiness to try again.";
+  if(feed.fresh.length&&canLog())try{await Data.saveReadiness(who.id,feed.fresh)}catch(e){if(!left())$("rd-msg").textContent="The new numbers are showing but didn't save. The app will try again next time."}
 }
 
 function drawReadiness(){
@@ -52,6 +101,9 @@ function drawReadiness(){
   $("rd-msg").textContent=stale?"Today's numbers aren't in yet. These are the latest.":"";
   const call=$("rd-call");call.className=r.c;
   call.replaceChildren(el("p","when",(+days[at].d===+today?"Today, ":"")+dayName(days[at].d)),el("p","big",r.title),el("p","",r.why));
+  if(r.reasons&&r.reasons.length){const u=el("ul");r.reasons.forEach(t=>u.append(el("li","",t)));call.append(u)}
+  if(r.from)call.append(el("p","from",r.from));
+  $("rd-own").textContent=nights.some(x=>x.call)?"The verdict comes from Claude chat when there is one. On other days the app works it out from your normal.":"";
   $("rd-days").replaceChildren(...days.map(({d,n:x})=>{
     const b=el("button"),c=x?readNight(x):null;b.type="button";b.disabled=!x;
     if(x){b.dataset.night=x.day;b.setAttribute("aria-pressed",x.day===nightAt)}

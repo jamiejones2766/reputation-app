@@ -13,6 +13,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `coach-plan.js` | Copy for Claude and Import changes, on an athlete's page in the dashboard |
 | `rest.js` | The rest timer in strength sessions, and keeping the screen on while it's used |
 | `readiness.js` | The Readiness tab and its import, for athletes who are switched on |
+| `config.js` > `readinessFeeds` | One athlete's daily readiness files, made by Claude chat. They're public, so only link your own |
 | `history.js` | Past lifts and runs in the Progress tab, for the same athletes as Readiness |
 | `agreement.js` | Coaching agreements: sending them, and agreeing to them |
 | `data.js` | Everything that talks to Supabase |

@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f5f5f2">
 <!-- Only lets the page load code, data and videos from the places listed here -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.supabase.co; media-src https://*.supabase.co; connect-src https://*.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.supabase.co; media-src https://*.supabase.co; connect-src https://*.supabase.co https://raw.githubusercontent.com/jamiejones2766/session/main/data/readiness/; manifest-src 'self'; base-uri 'none'; form-action 'self'">
 <meta property="og:type" content="website">
 <meta property="og:title" content="REPutation training">
 <meta property="og:description" content="Your training plan and session logs, from REPutation Hybrid Coaching.">
@@ -169,6 +169,7 @@
 <div id="rd-days"></div>
 <p class="rkey"><span><i class="train"></i>Train as planned</span><span><i class="easy"></i>Go easy</span><span><i class="restd"></i>Rest</span></p>
 <div class="cards" id="rd-cards"></div>
+<p class="rfoot" id="rd-own"></p>
 <p class="rfoot">Your normal comes from your own last 60 nights, or 28 for sleep. It's a guide: how you feel comes first.</p>
 </div>
 <button type="button" class="btn2" id="rd-import" hidden>Import Garmin numbers</button>

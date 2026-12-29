@@ -396,6 +396,10 @@ select{min-height:44px;padding:8px 12px;background:var(--panel2);color:var(--ink
 #rd-call{margin-top:14px;padding:18px 16px;border-radius:20px;color:#fff}
 #rd-call .when{font-weight:600}
 #rd-call .big{font:700 34px/1.15 var(--head);letter-spacing:-.02em;margin:2px 0 6px;color:inherit}
+#rd-call ul{margin:10px 0 0;padding-left:20px}
+#rd-call li{margin-top:4px;overflow-wrap:anywhere}
+#rd-call .from{margin-top:12px;font-size:14px}
+#rd-own:empty{display:none}
 #rd-call.train,.rkey .train{background:var(--ok)}
 #rd-call.easy,.rkey .easy{background:var(--yellow);color:#111}
 #rd-call.restd,.rkey .restd{background:var(--bad)}
