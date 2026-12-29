@@ -143,10 +143,32 @@
 .calgo .ic{transform:rotate(90deg)}
 .calgo.next .ic{transform:rotate(-90deg)}
 #co-main .cohead .main{width:auto;min-height:44px;margin:0;padding:8px 18px;font-size:16px}
-.cocard.coach b{font-weight:700}
-.cocard .state.clash{color:var(--bad);font-weight:600}
-.cohome{margin:0 0 4px;padding:6px 12px;color:var(--soft);font-size:15px;line-height:1.35;overflow-wrap:break-word}
-.cohome span{display:block;font-size:14px}
+.calnames{display:none}
+.calday{padding:10px 0;border-top:1px solid var(--line)}
+.calday.out,.calday.empty:not(.now){display:none}
+.caldate{display:flex;align-items:center;gap:6px;min-width:44px;min-height:44px;padding:0 4px;background:none;border:0;border-radius:10px;font-size:17px;text-align:left}
+.caldate .dn{display:inline;margin:0;font:inherit;color:var(--soft)}
+.caldate:hover{background:var(--panel2)}
+.now .caldate b{padding:1px 9px;border-radius:14px;background:#161616;color:#fff}
+.calcoach{display:block;width:100%;min-height:44px;margin-bottom:6px;padding:7px 10px;background:var(--yellow);color:#111;border:0;border-radius:9px;font-size:14px;line-height:1.35;text-align:left;overflow-wrap:break-word}
+.calcoach:hover{background:#f0d900}
+.calcoach.gym{background:#b9d6ff}
+.calcoach.gym:hover{background:#a3c8fc}
+.calcoach b{display:block;font-size:15px;font-weight:700}
+.calcoach span{display:block}
+.calcoach .clash{color:#8f1610;font-weight:700}
+.cohome{margin:0 0 6px;padding:0 4px;color:var(--soft);font-size:14px;line-height:1.35;overflow-wrap:break-word}
+.cohome span{display:block}
+@media(min-width:1100px){
+  .calnames,.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .calnames{margin-bottom:6px;color:var(--soft);font-size:14px;font-weight:600}
+  .calnames span{padding-left:10px}
+  .calday,.calday.out,.calday.empty:not(.now){display:block;min-height:118px;padding:4px 6px;background:var(--panel);border:0;border-radius:12px}
+  .calday.out{background:none}
+  .calday.out .caldate b{color:var(--soft);font-weight:500}
+  .caldate{min-width:36px;min-height:36px;font-size:16px}
+  .caldate .dn{display:none}
+}
 #cal-box{width:min(520px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px}
 #cal-box::backdrop{background:rgba(0,0,0,.45)}
 #cal-box label.q{display:block}

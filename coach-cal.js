@@ -1,23 +1,25 @@
-/* The coach calendar: a week of JJ's Google Calendar on the dashboard. Only the coach sees it.
+/* The coach calendar: a month of JJ's Google Calendar on the dashboard. Only the coach sees it.
    Google keeps the only copy, so a change made here or there shows in both. Coaching entries can be
    added, changed and deleted here. Everything else is only shown. */
 
-let calFrom=null,calItems=null,calMsg="",calAsk=0,calEdit=null;   // Monday on screen, its entries, and the entry in the box
+let calFrom=null,calItems=null,calMsg="",calAsk=0,calEdit=null;   // first of the month on screen, its entries, and the entry in the box
 
-const calDay=n=>new Date(calFrom.getFullYear(),calFrom.getMonth(),calFrom.getDate()+n);
-const thisMonday=()=>new Date(today.getFullYear(),today.getMonth(),today.getDate()-(today.getDay()+6)%7);
+const calDay=n=>new Date(calFrom.getFullYear(),calFrom.getMonth(),n);               // calDay(1) is the 1st, calDay(0) the day before it
+const thisMonth=()=>new Date(today.getFullYear(),today.getMonth(),1);
+const calLead=()=>(calFrom.getDay()+6)%7;                                                // days shown before the 1st, so weeks start on Monday
+const calCount=()=>Math.ceil((calLead()+new Date(calFrom.getFullYear(),calFrom.getMonth()+1,0).getDate())/7)*7;
 const CAL_WORDS={setup:"Your Google Calendar isn't linked yet.",readonly:"Google won't let the app change this calendar yet. Check the sharing setting says \"Make changes to events\".",
   changed:"That entry has changed in Google since you opened it. Close this, click Refresh and try again.",gone:"That entry isn't in Google any more. Close this and click Refresh.",
   home:"Only PTs and gym coaching can be changed here. Use Google Calendar for the rest.",offline:"Check your connection and try again."};
 const calWords=e=>CAL_WORDS[e.code]||CAL_WORDS[e.kind]||"Something went wrong. Try again in a minute.";
 
 function openCal(){
-  coAt=CAL;coPick=null;calFrom=calFrom||thisMonday();$("coachlist-msg").textContent="";
+  coAt=CAL;coPick=null;calFrom=calFrom||thisMonth();$("coachlist-msg").textContent="";
   loadCal();scrollTo(0,0);
 }
 async function loadCal(){
   const ask=++calAsk;calItems=null;calMsg="Loading…";drawCoach();
-  try{const got=await Data.calendar({job:"list",from:isoDay(calFrom),to:isoDay(calDay(6))});if(ask!==calAsk)return;calItems=got.items;calMsg=""}
+  try{const got=await Data.calendar({job:"list",from:isoDay(calDay(1-calLead())),to:isoDay(calDay(calCount()-calLead()))});if(ask!==calAsk)return;calItems=got.items;calMsg=""}
   catch(e){if(ask!==calAsk)return;calMsg=e.code==="setup"?calWords(e):"Couldn't load your calendar. "+calWords(e)}
   if(coAt===CAL)drawCoach();
 }
@@ -30,25 +32,30 @@ const clock=(e,iso)=>e.allDay?"All day":(e.start.slice(0,10)<iso?"Until ":e.star
 const clashes=e=>!e.coaching||e.allDay?[]:(calItems||[]).filter(x=>x!==e&&!x.allDay&&x.start<e.end&&e.start<x.end);
 
 function calPage(){
-  const now=+calFrom===+thisMonday(),a=calDay(0),b=calDay(6);
-  const top=add(el("section","cohead"),add(el("div"),el("h1","","Calendar"),el("p","sub",dayName(a)+" to "+dayName(b)+" "+b.getFullYear())),
-    add(el("div","cobtns"),calArrow("Previous week","prev",-7),now?null:button("btn2","This week",()=>calGo(thisMonday())),calArrow("Next week","next",7),
+  const now=+calFrom===+thisMonth();
+  const top=add(el("section","cohead"),el("h1","",calFrom.toLocaleDateString("en-GB",{month:"long",year:"numeric"})),
+    add(el("div","cobtns"),calArrow("Previous month","prev",-1),now?null:button("btn2","This month",()=>calGo(thisMonth())),calArrow("Next month","next",1),
       calItems?button("btn2 main","Add coaching",()=>openEntry()):null));
   if(!calItems){const p=el("p","sub",calMsg);p.setAttribute("role","status");return [top,add(el("section","copanel"),p)]}
-  const board=el("div","coboard");
-  for(let n=0;n<7;n++){
-    const d=calDay(n),iso=isoDay(d),col=add(el("div","coday"+(+d===+today?" now":"")),add(el("h2","dn"),DN[n],el("small","",d.getDate()+" "+month(d)))),list=onDay(iso);
+  const names=add(el("div","calnames"),...DN.map(d=>el("span","",d)));names.setAttribute("aria-hidden","true");
+  const grid=el("div","calgrid");
+  for(let k=0;k<calCount();k++){
+    const d=calDay(k+1-calLead()),iso=isoDay(d),list=onDay(iso),out=d.getMonth()!==calFrom.getMonth();
+    const box=el("div","calday"+(out?" out":"")+(+d===+today?" now":"")+(list.length?"":" empty"));
+    const date=add(button("caldate",null,()=>openEntry(null,iso)),el("span","dn",DN[(d.getDay()+6)%7]+" "),el("b","",d.getDate()));
+    date.setAttribute("aria-label",dayName(d)+(+d===+today?", today":"")+": add coaching");box.append(date);
     list.forEach(e=>{
-      if(!e.coaching){col.append(add(el("p","cohome"),el("span","",clock(e,iso)),e.title));return}
-      const c=add(button("cocard coach",null,()=>openEntry(e)),kindTile("coach"),el("b","",e.title),el("span","state",clock(e,iso)),e.place?el("span","state",e.place):null,e.weekly?el("span","state","Every week"):null);
-      const hit=clashes(e);if(hit.length)c.append(el("span","state clash","Overlaps "+hit.map(x=>x.title).join(", ")));
-      col.append(c)});
-    if(!list.length)col.append(el("p","cohome","Nothing on"));
-    board.append(col);
+      const time=clock(e,iso);
+      if(!e.coaching){box.append(add(el("p","cohome"),e.allDay?null:el("span","",time),e.title));return}
+      const c=add(button("calcoach"+(/^\s*gym/i.test(e.title)?" gym":""),null,()=>openEntry(e)),el("b","",e.title),el("span","",time),e.place?el("span","",e.place):null),hit=clashes(e);
+      if(hit.length)c.append(el("span","clash","Overlaps "+hit.map(x=>x.title).join(", ")));
+      box.append(c)});
+    grid.append(box);
   }
-  return [top,board,el("p","sub","Click a coaching entry to change it. Home entries can only be changed in Google Calendar.")];
+  return [top,add(el("div"),names,grid),el("p","sub","Click a date to add coaching, or a coaching entry to change it. Home entries can only be changed in Google Calendar.")];
 }
-function calArrow(label,cls,n){const b=button("btn2 calgo "+cls,null,()=>calGo(calDay(n)));b.setAttribute("aria-label",label);return withIcon(b,"chev")}
+
+function calArrow(label,cls,n){const b=button("btn2 calgo "+cls,null,()=>calGo(new Date(calFrom.getFullYear(),calFrom.getMonth()+n,1)));b.setAttribute("aria-label",label);return withIcon(b,"chev")}
 
 /* ---------- The box for adding or changing one ---------- */
 
@@ -56,12 +63,12 @@ const calKind=()=>document.querySelector('#cal-box [name=cal-kind]:checked').val
 const calTitle=()=>{const who=$("cal-who").value.trim().replace(/\s+/g," ");return calKind()+(who?": "+who:"")};
 const calSay=(t,bad)=>{$("cal-msg").textContent=t;$("cal-msg").classList.toggle("bad",!!bad)};
 function calLabels(){$("cal-who-l").textContent=calKind()==="PT"?"Who, first name only":"Label (optional)"}
-function openEntry(e){
-  const first=+calFrom===+thisMonday()?today:calFrom,m=e&&/^\s*(PT|Gym coaching)\b[\s:\-\u2013]*(.*)$/i.exec(e.title);
+function openEntry(e,day){
+  const m=e&&/^\s*(PT|Gym coaching)\b[\s:\-\u2013]*(.*)$/i.exec(e.title);
   calEdit=e?{id:e.id,etag:e.etag,weekly:e.weekly}:{id:crypto.randomUUID().replace(/-/g,""),isNew:true};
   $("cal-h").textContent=e?"Change this entry":"Add coaching";
   const gym=m&&/^gym/i.test(m[1]);document.querySelectorAll('#cal-box [name=cal-kind]').forEach(r=>r.checked=(r.value==="PT")===!gym);
-  $("cal-who").value=m?m[2]:"";$("cal-day").value=e?e.start.slice(0,10):isoDay(first);
+  $("cal-who").value=m?m[2]:"";$("cal-day").value=e?e.start.slice(0,10):day||(+calFrom===+thisMonth()?isoDay(today):"");   // no guess for other months, so a wrong day can't slip through
   $("cal-from").value=e&&!e.allDay?e.start.slice(11):"";$("cal-to").value=e&&!e.allDay?e.end.slice(11):"";$("cal-place").value=e?e.place:"";
   $("cal-weekly").checked=false;$("cal-weekly-row").hidden=!!e;$("cal-one").hidden=!(e&&e.weekly);
   $("cal-names").replaceChildren(...team.filter(t=>!isHidden(t)).map(t=>{const o=el("option");o.value=t.p.name;return o}));

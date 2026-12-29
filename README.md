@@ -81,7 +81,7 @@ On an athlete's page, click a session, then **Set time**. It only changes the li
 
 ## Coach calendar
 
-**Calendar** on the dashboard shows a week of one Google Calendar. Google keeps the only copy, so a change in either place shows in both (click **Refresh** to see new changes from Google). Entries whose title starts with "PT" or "Gym coaching" can be added, changed and deleted here. Everything else is only shown.
+**Calendar** on the dashboard shows a month of one Google Calendar. Google keeps the only copy, so a change in either place shows in both (click **Refresh** to see new changes from Google). Entries whose title starts with "PT" or "Gym coaching" can be added, changed and deleted here. Everything else is only shown.
 
 The page never talks to Google itself. It asks `supabase/functions/coach-calendar`, which checks the login belongs to the coach first. To set it up:
 
