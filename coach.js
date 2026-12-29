@@ -23,6 +23,7 @@ async function openCoach(at=null){
   coAt=at===CAL||team.some(t=>t.p.id===at)?at:null;coPick=null;
   if(coAt&&coAt!==CAL){standIn(team.find(t=>t.p.id===coAt));coWk=cur}
   drawCoach();backupNote();show("coach");if(coAt===CAL)loadCal();
+  teamReadiness();
 }
 
 // Point the app's helpers (isLogged, clipsOf, ALL, dateOf...) at one athlete
@@ -150,7 +151,8 @@ function everyone(waiting){
   if(waiting.length>1){const all=button("link","Mark all done",()=>{if(!all.dataset.sure){all.dataset.sure=1;all.textContent="Tap again to clear all "+waiting.length;return}tickOff(waiting.map(i=>i.key));drawCoach()});head.append(all)}
   return [add(el("section"),el("h1","","Dashboard")),
     add(el("section","copanel"),el("h2","","This week"),table),
-    add(el("section","copanel"),head,waiting.length?list:el("p","sub","All done. New logs and videos show up here."))];
+    readinessTeam(),
+    add(el("section","copanel"),head,waiting.length?list:el("p","sub","All done. New logs and videos show up here."))].filter(Boolean);
 }
 
 /* ---------- One athlete ---------- */
@@ -185,7 +187,7 @@ function onePerson(t,waiting){
   const early=own.filter(x=>parseDay(x.day)<START||parseDay(x.day)>dateOf(W.length-1,6)),extra=early.length&&add(el("section","copanel"),el("h2","","Added outside the plan's weeks"),
     ...early.map(x=>el("p","",[dayName(parseDay(x.day)),x.title,x.minutes&&x.minutes+" min",x.effort&&"Effort "+x.effort,x.notes].filter(Boolean).join(" · "))));
   return [top,weeks,add(el("section"),el("h2","","Week "+(coWk+1)+": "+W[coWk].t)),board,
-    add(el("div","cosplit"),detail(waiting.find(i=>i.t===t&&i.pick===coPick)),add(el("div","costack"),tests(),runsPanel())),liftTable(),extra||null].filter(Boolean);
+    add(el("div","cosplit"),detail(waiting.find(i=>i.t===t&&i.pick===coPick)),add(el("div","costack"),tests(),runsPanel())),readinessWeek(t),liftTable(),extra||null].filter(Boolean);
 }
 function pickCard(id,cls,ic,title){
   const b=button("cocard "+cls,null,()=>{coPick=id;drawCoach();const f=document.querySelector(".cocard[aria-pressed=true]");if(f)f.focus({preventScroll:true});$("co-detail").scrollIntoView({block:"nearest"})});

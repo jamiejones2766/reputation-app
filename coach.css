@@ -73,6 +73,31 @@
 .late .tile{background:none;border:2px dashed var(--bad);color:var(--bad)}
 .coopen:hover,.corow:hover,.cocard:hover{background:var(--panel2)}
 
+/* Readiness, last 7 days */
+.rdkey{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--soft);font-size:14px}
+.rdkey span{display:flex;align-items:center;gap:6px}
+.rdm{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:#fff}
+.rdm .ic{width:20px;height:20px;stroke-width:3}
+.dot .rdm{display:grid}
+.rdkey .rdm{width:20px;height:20px;border-radius:6px}
+.rdkey .rdm .ic{width:13px;height:13px}
+.rdm.train{background:var(--ok)}
+.rdm.easy{background:var(--yellow);color:#111}
+.rdm.restd{background:var(--bad)}
+.rdm.none{background:var(--panel2);color:var(--soft)}
+.rdm.gap{border:2px dashed #b9b9b0}
+.rdrow{display:grid;gap:10px 20px;align-items:center;width:100%;padding:14px 4px;background:none;border:0;border-top:1px solid var(--line);text-align:left}
+#co-rd .cohead+.rdrow{margin-top:10px}
+.rdrow:hover{background:var(--panel2)}
+.rdwho,.rdrow .rdsay b{font-family:var(--head);font-size:17px;font-weight:700;line-height:1.25}
+.rdrow .rdsay b{display:block}
+.rdsay .sub{font-size:15px;overflow-wrap:anywhere}
+p.rdsay{margin:10px 0}
+#co-rd :is(th,td){padding-right:14px;white-space:nowrap}
+#co-rd :is(th,td):last-child{padding-right:0}
+#co-main #co-rd tbody th{width:20%}
+@media(min-width:1200px){.rdrow{grid-template-columns:130px 340px minmax(0,1fr)}}
+
 /* One athlete */
 .coweeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .coweeks button{padding:10px 14px;background:var(--panel);border:0;border-radius:12px;text-align:left}

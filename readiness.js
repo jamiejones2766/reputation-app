@@ -13,24 +13,25 @@ const MEASURES=[
   {k:"hrv",ic:"prog",name:"Recovery (HRV)",back:60,fmt:v=>Math.round(v)+" ms",up:true,say:["Lower than normal","About normal","Higher than normal"]}];
 
 // Normal for one measure on one day, from the nights before it: {lo, hi}, or null if there aren't enough yet
-function normal(m,n){
-  const end=nightDay(n),v=nights.filter(x=>x[m.k]!=null&&nightDay(x)<end&&end-nightDay(x)<=m.back*864e5+36e5).map(x=>x[m.k]);
+function normal(m,n,list=nights){
+  const end=nightDay(n),v=list.filter(x=>x[m.k]!=null&&nightDay(x)<end&&end-nightDay(x)<=m.back*864e5+36e5).map(x=>x[m.k]);
   if(v.length<LEARN)return null;
   const mean=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.max(1,Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/v.length));
   return {lo:mean-sd,hi:mean+sd};
 }
+const MARK={train:"check",easy:"chev",restd:"rest",none:"go"};   // the icon for each verdict
 const MIN_SCORE=60;                       // a Garmin sleep score under this counts as a bad night
 // The rule: one warning sign means go easy, two or more mean rest
-function readNight(n){
+function readNight(n,list=nights){
   if(n.call)return n.call;
-  const r=normal(MEASURES[1],n),h=normal(MEASURES[2],n),signs=[];
+  const r=normal(MEASURES[1],n,list),h=normal(MEASURES[2],n,list),signs=[],short=[];
   if(n.rhr==null||n.hrv==null||!r||!h)return {c:"none",title:"Not sure yet",why:n.rhr==null||n.hrv==null?"Some of this night's numbers are missing, so go by how you feel.":"The app needs at least "+LEARN+" earlier nights to know your normal."};
-  if(n.sleep_score!=null&&n.sleep_score<MIN_SCORE)signs.push("you slept badly");
-  if(n.rhr>=r.hi)signs.push("your resting heart rate is up");
-  if(n.hrv<=h.lo)signs.push("your recovery is down");
+  if(n.sleep_score!=null&&n.sleep_score<MIN_SCORE){signs.push("you slept badly");short.push("slept badly")}
+  if(n.rhr>=r.hi){signs.push("your resting heart rate is up");short.push("resting heart rate up")}
+  if(n.hrv<=h.lo){signs.push("your recovery is down");short.push("HRV down")}
   if(!signs.length)return {c:"train",title:"Train as planned",why:"Nothing is out of line with your normal."};
-  const list=signs.length>1?signs.slice(0,-1).join(", ")+" and "+signs[signs.length-1]:signs[0],why=list[0].toUpperCase()+list.slice(1)+". ";
-  return signs.length>1?{c:"restd",title:"Rest",why:why+"Take the day off or just walk."}:{c:"easy",title:"Go easy",why:why+"Do the session, but keep the effort down."};
+  const said=signs.length>1?signs.slice(0,-1).join(", ")+" and "+signs[signs.length-1]:signs[0],why=said[0].toUpperCase()+said.slice(1)+". ";
+  return signs.length>1?{c:"restd",title:"Rest",short,why:why+"Take the day off or just walk."}:{c:"easy",title:"Go easy",short,why:why+"Do the session, but keep the effort down."};
 }
 
 /* ---------- Daily files from Claude chat ---------- */
@@ -108,7 +109,7 @@ function drawReadiness(){
     const b=el("button"),c=x?readNight(x):null;b.type="button";b.disabled=!x;
     if(x){b.dataset.night=x.day;b.setAttribute("aria-pressed",x.day===nightAt)}
     b.setAttribute("aria-label",dayName(d)+": "+(c?c.title:"no numbers"));
-    const mark=el("i",c?c.c:"gap");if(c)mark.innerHTML=icon({train:"check",easy:"chev",restd:"rest",none:"go"}[c.c]);
+    const mark=el("i",c?c.c:"gap");if(c)mark.innerHTML=icon(MARK[c.c]);
     b.append(el("span","",DN[(d.getDay()+6)%7][0]),el("b","",d.getDate()),mark);return b}));
   $("rd-cards").innerHTML=MEASURES.map(m=>{
     const v=n[m.k],b=normal(m,n),k=v==null||!b?1:v<=b.lo?0:v>=b.hi?2:1,bad=k!==1&&(k===0)===m.up;
@@ -184,8 +185,75 @@ $("rdi-save").addEventListener("click",async()=>{
   const b=$("rdi-save"),p=rdFor,m=$("rdi-msg");b.disabled=true;m.textContent="Saving…";
   try{
     await Data.saveReadiness(p.id,rdNew);$("rd-box").close();
-    if($("screen-coach").hidden)await loadReadiness();else $("coachlist-msg").textContent="Saved. The numbers are in "+p.name+"'s Readiness tab.";
+    if($("screen-coach").hidden)await loadReadiness();else{$("coachlist-msg").textContent="Saved. The numbers are in "+p.name+"'s Readiness tab.";teamReadiness()}
   }catch(e){m.textContent=e.kind==="denied"?(p.id===me.id?"First tap \"I agree\" in the Readiness tab, then import again.":p.name+" needs to agree to sharing Garmin data first, in the Readiness tab."):"Nothing was saved. Check your connection and try again."}
   b.disabled=false;
 });
 document.querySelector("[data-rd-close]").addEventListener("click",()=>$("rd-box").close());
+
+/* ---------- The coach dashboard: the last 7 days ---------- */
+
+// Only athletes whose Readiness tab is on. Each one's nights are kept on their entry in team, as t.rd
+const RD_DAYS=7,rdShown=t=>t.p.sees_readiness;
+async function teamReadiness(){
+  const mine=team;                                                                          // left behind if the dashboard loads again
+  await Promise.all(mine.filter(rdShown).map(async t=>{
+    try{
+      const got=await Data.readiness(t.p.id),feed=feedOf(t.p)?await addFeed(t.p,got):null;
+      t.rd={list:feed?feed.list:got,failed:!!(feed&&feed.failed)};
+    }catch(e){t.rd={list:[],lost:true}}
+    if(team===mine)drawTeamReadiness();
+  }));
+}
+function drawTeamReadiness(){
+  const old=$("co-rd");if(!old)return;
+  const at=team.find(t=>t.p.id===coAt),focus=old.contains(document.activeElement)&&document.activeElement.dataset.who,now=at?readinessWeek(at):readinessTeam();
+  if(now)old.replaceWith(now);else old.remove();
+  if(focus){const b=now&&now.querySelector(`[data-who="${focus}"]`);if(b)b.focus({preventScroll:true})}
+}
+// The 7 days up to today. A night that isn't in yet leaves a gap, so an old verdict never looks like today's
+const lastDays=list=>Array.from({length:RD_DAYS},(_,i)=>{const d=new Date(today);d.setDate(d.getDate()-RD_DAYS+1+i);const n=list.find(x=>x.day===isoDay(d));return {d,n,r:n?readNight(n,list):null}});
+const rdMark=r=>{const m=el("i","rdm "+(r?r.c:"gap"));if(r)m.innerHTML=icon(MARK[r.c]);return m};
+function rdSay(t){
+  if(!t.p.garmin_consent_at)return ["","Hasn't agreed to share Garmin data"];
+  if(!t.rd)return ["","Loading…"];
+  if(t.rd.lost)return ["","Couldn't load the numbers. Press Refresh to try again."];
+  if(!t.rd.list.length)return ["","No numbers yet"];
+  const r=lastDays(t.rd.list)[RD_DAYS-1].r;
+  if(!r)return ["",t.rd.failed?"Couldn't get today's numbers. Press Refresh to try again.":"Today's numbers aren't in yet"];
+  const s=r.short?r.short.join(", "):r.c==="train"&&!r.from?"":r.why;
+  return ["Today: "+r.title,s&&s[0].toUpperCase()+s.slice(1)];
+}
+const rdHead=text=>{const h=add(el("div","cohead"),el("h2","",text)),k=el("div","rdkey");
+  [["train","Train as planned"],["easy","Go easy"],["restd","Rest"]].forEach(([c,name])=>k.append(add(el("span"),rdMark({c}),name)));return add(h,k)};
+// Everyone, one row each
+function readinessTeam(){
+  const who=team.filter(t=>rdShown(t)&&!isHidden(t));if(!who.length)return null;
+  const box=add(el("section","copanel"),rdHead("Readiness, last 7 days"));box.id="co-rd";
+  who.forEach(t=>{
+    const days=lastDays(t.rd?t.rd.list:[]),[big,small]=rdSay(t),row=button("rdrow",null,()=>goTo(t.p.id)),line=el("span","dots");row.dataset.who=t.p.id;
+    days.forEach(({d,r})=>line.append(add(el("span","dot"),el("small","",+d===+today?"Today":DN[(d.getDay()+6)%7]),rdMark(r))));
+    row.setAttribute("aria-label",t.p.name+". "+[big,small].filter(Boolean).join(". ")+". "+(t.rd&&t.rd.list.length?"Last 7 days: "+days.map(({d,r})=>DN[(d.getDay()+6)%7]+" "+(r?r.title:"no numbers")).join(", ")+".":""));
+    box.append(add(row,el("b","rdwho",t.p.name),line,add(el("span","rdsay"),big?el("b","",big):null,small?el("span","sub",small):null)))});
+  return box;
+}
+// One athlete: the verdict and the numbers behind it, day by day
+function readinessWeek(t){
+  if(!rdShown(t))return null;
+  const box=add(el("section","copanel"),rdHead("Readiness, last 7 days"));box.id="co-rd";
+  const [big,small]=rdSay(t);box.append(add(el("p","rdsay"),big?el("b","",big+". "):null,small?el("span","sub",small):null));
+  if(!t.rd||!t.rd.list.length)return box;
+  const list=t.rd.list,days=lastDays(list),tb=el("table"),head=el("tr"),body=el("tbody"),cell=(tag,scope,text)=>{const c=el(tag,"",text);if(scope)c.scope=scope;return c};
+  head.append(cell("th","col",""),...days.map(({d})=>cell("th","col",DN[(d.getDay()+6)%7]+" "+d.getDate())),cell("th","col","Normal"));
+  const verdict=add(el("tr"),cell("th","row","Verdict"),...days.map(({r})=>{const c=el("td"),m=rdMark(r);m.setAttribute("role","img");m.setAttribute("aria-label",r?r.title:"No numbers");return add(c,m)}),el("td","none","–"));
+  body.append(verdict);
+  // Shown in red with an arrow when it's outside their normal in the wrong direction
+  const row=(name,show,wrong,usual)=>body.append(add(el("tr"),cell("th","row",name),...days.map(({n})=>{const v=n?show(n):null,w=v==null?"":wrong(n);return el("td",v==null?"none":w?"flag":"",v==null?"–":v+(w?" "+w:""))}),el("td","sub",usual)));
+  const last=[...days].reverse().find(x=>x.n),out=m=>n=>{const b=normal(m,n,list);return !b?"":m.up?(n[m.k]<=b.lo?"↓":""):(n[m.k]>=b.hi?"↑":"")},usual=m=>{const b=last&&normal(m,last.n,list);return b?(m.k==="sleep_min"?hm(b.lo):Math.round(b.lo))+" to "+m.fmt(b.hi):"Still learning"};
+  const [sl,hr,hv]=MEASURES,val=m=>n=>n[m.k]==null?null:m.k==="sleep_min"?hm(n[m.k]):String(n[m.k]);
+  row("Sleep",val(sl),out(sl),usual(sl));
+  row("Garmin sleep score",n=>n.sleep_score==null?null:String(n.sleep_score),n=>n.sleep_score<MIN_SCORE?"↓":"",MIN_SCORE+" or more");
+  row("Resting heart rate",val(hr),out(hr),usual(hr));row("HRV",val(hv),out(hv),usual(hv));
+  box.append(add(el("div","coscroll"),add(tb,add(el("thead"),head),body)));
+  return box;
+}
