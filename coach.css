@@ -182,3 +182,5 @@
 .caltimes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .calbad{border-color:var(--bad);color:var(--bad)}
 @media(min-width:700px){#cal-box{padding:24px}}
+#cal-plan{margin-top:14px;padding:10px 12px;background:var(--panel2);border-radius:10px;font-size:15px;overflow-wrap:anywhere}
+#cal-plan:empty{display:none}
