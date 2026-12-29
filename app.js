@@ -130,22 +130,31 @@ function vidURL(x,s){
 
 const DONE_TAG=`<span class="exdone">${icon("check")}Done</span>`;
 // One exercise with its log box. i is its position in the session, which is how weights are stored.
-function exHTML(x,s,i,tag=""){
+function exHTML(x,s,i,tag="",amount=x.s){
   const fid=s.id+"-w"+i,url=vidURL(x,s),n=setCount(x);
   const name=url?`<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(x.n)}: watch on YouTube">${icon("play")}<span>${esc(x.n)}</span></a>`:n?`<b class="nm">${esc(x.n)}</b>`:`<label for="${fid}">${esc(x.n)}</label>`;
   return `<div class="ex${n||x.ph==="notes"||x.ph.length>10?" wide":""}">
-    <div>${n&&!tag?DONE_TAG:""}${tag?`<i class="tag">${tag}</i>`:""}${name}<span class="r">${esc(x.s)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
+    <div>${n&&!tag?DONE_TAG:""}${tag?`<i class="tag">${tag}</i>`:""}${name}<span class="r">${esc(amount)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
     ${n&&tag?"":n?setsHTML(x,fid,n):`<input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">`}
     ${canSwap(s)?swapHTML(x,s.id+"-s"+i):""}
   </div>`;
 }
-// A superset, round by round: set 1 is A then B, then set 2, and so on. The boxes save in the same place as any other set
+// "3 x 5" in a superset is 3 rounds with 5 in each. Gives {n: rounds, each: "5 reps"}, or null if it isn't written like that
+function perRound(x){
+  const m=/^(\d+) x (.+)$/.exec(x.s||"");if(!m||!+m[1])return null;
+  return {n:+m[1],each:m[2].trim().replace(/^(\d+(?:\s*(?:-|–|to)\s*\d+)?)(?=$|,|\s+(?:each|per)\b)/,"$1 reps").replace(/^1 reps/,"1 rep")};
+}
+const roundWord=n=>n+(n===1?" round":" rounds");
+// A superset, round by round: round 1 is A then B, then round 2, and so on. The boxes save in the same place as any other set
 function superHTML(list,s,first){
   const T=list.map((x,k)=>({x,t:"ABCDEFGH"[k],fid:s.id+"-w"+(first+k),n:setCount(x)})),boxed=T.filter(o=>o.n),ids=boxed.map(o=>o.fid);
   boxed.forEach(o=>{SETS[o.fid]={s,x:o.x,i:+o.fid.split("-w").pop(),plan:o.n,n:o.n,tag:o.t,group:ids}});
-  return `<div class="super">${boxed.length?DONE_TAG:""}<p class="sshead">Superset: ${T.map(o=>o.t).join(", then ")}, then rest</p>${T.map((o,k)=>exHTML(o.x,s,first+k,o.t)).join("")}
+  // How many rounds, and what to do in each one. If any exercise doesn't say, they all show as written in the plan
+  const P=list.map(perRound),clear=P.every(Boolean),top=clear?Math.max(...P.map(p=>p.n)):0,order=T.map(o=>o.t).join(", then ")+", then rest";
+  const each=k=>clear?P[k].each+(P[k].n<top?", first "+(P[k].n===1?"round":roundWord(P[k].n))+" only":""):list[k].s;
+  return `<div class="super">${boxed.length?DONE_TAG:""}<p class="sshead">Superset: ${clear?roundWord(top):order}</p>${clear?`<p class="sshow">Each round: ${order}.</p>`:""}${T.map((o,k)=>exHTML(o.x,s,first+k,o.t,each(k))).join("")}
     ${boxed.length?`<div class="rounds" id="${ids[0]}-rows">${roundsHTML(ids)}</div>
-    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every set</button><input type="hidden" id="${o.fid}">`).join("")}${setBtns(ids[0])}`:""}</div>`;
+    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every round</button><input type="hidden" id="${o.fid}">`).join("")}${setBtns(ids[0],"round")}`:""}</div>`;
 }
 // Which sets go in which round. Planned sets keep their place, and an added round has every exercise in it,
 // even when one was planned for fewer sets than the other
@@ -155,8 +164,8 @@ function roundsOf(ids){
   return out.filter(Boolean);
 }
 function roundsHTML(ids){
-  return roundsOf(ids).map((list,r)=>`<div class="round"><p><b>Set ${r+1}</b></p>${list.map(([f,k])=>{const o=SETS[f],u=unitOf(o.x);
-    return `<div class="rrow"><span class="who"><i class="tag">${o.tag}</i><span data-ssn="${f}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${f}"${u==="kg"?"":" data-plain"}></em></span>${setBox(f,o.x,k,u,r)}</div>`}).join("")}</div>`).join("");
+  return roundsOf(ids).map((list,r)=>`<div class="round"><p><b>Round ${r+1}</b></p>${list.map(([f,k])=>{const o=SETS[f],u=unitOf(o.x);
+    return `<div class="rrow"><span class="who"><i class="tag">${o.tag}</i><span data-ssn="${f}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${f}"${u==="kg"?"":" data-plain"}></em></span>${setBox(f,o.x,k,u,r,"round")}</div>`}).join("")}</div>`).join("");
 }
 function itemsHTML(items,s,first){
   let out="";
@@ -183,8 +192,8 @@ function paintSwap(id,open){
 /* ---------- One row per set: a box, a tick, and Add or Remove set ---------- */
 
 const SETS={};                            // what each set of boxes is for, by field ID. n is how many rows are showing
-const setBox=(fid,x,k,u,r=k)=>`<input data-set="${fid}" aria-label="${esc(x.n)}, set ${r+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off"><button type="button" class="tickset" data-tick="${fid}" data-k="${k}" aria-pressed="false" aria-label="${esc(x.n)}, set ${r+1} done">${icon("check")}</button>`;
-const setBtns=fid=>`<div class="setbtns"><button type="button" class="link" data-addset="${fid}">Add set</button><button type="button" class="link" data-cutset="${fid}">Remove set</button></div>`;
+const setBox=(fid,x,k,u,r=k,word="set")=>`<input data-set="${fid}" aria-label="${esc(x.n)}, ${word} ${r+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off"><button type="button" class="tickset" data-tick="${fid}" data-k="${k}" aria-pressed="false" aria-label="${esc(x.n)}, ${word} ${r+1} done">${icon("check")}</button>`;
+const setBtns=(fid,word="set")=>`<div class="setbtns"><button type="button" class="link" data-addset="${fid}">Add ${word}</button><button type="button" class="link" data-cutset="${fid}">Remove ${word}</button></div>`;
 // The hidden input holds the sets joined together, which is what gets saved.
 function setsHTML(x,fid,n){
   const u=unitOf(x),s=ALL.find(o=>fid.startsWith(o.id+"-"));SETS[fid]={s,x,i:+fid.split("-w").pop(),plan:n,n,group:null};
@@ -259,7 +268,7 @@ function paintDone(fid){
   rows.querySelectorAll(".round").forEach(r=>r.classList.toggle("on",[...r.querySelectorAll("[data-tick]")].every(b=>b.getAttribute("aria-pressed")==="true")));
   rows.closest(o.group?".super":".ex").classList.toggle("alldone",ticks.every(b=>b.getAttribute("aria-pressed")==="true"));
   const n=roundsOf(ids).length,box=rows.closest(o.group?".super":".ex"),cut=box.querySelector("[data-cutset]");
-  delete cut.dataset.sure;cut.textContent="Remove set";cut.hidden=n<2;box.querySelector("[data-addset]").hidden=n>=MAX_SETS;
+  delete cut.dataset.sure;cut.textContent="Remove "+(o.group?"round":"set");cut.hidden=n<2;box.querySelector("[data-addset]").hidden=n>=MAX_SETS;
 }
 function paintSets(fid){
   const b=setBoxes(fid);if(!b.length||b.includes(document.activeElement))return;
@@ -698,7 +707,7 @@ document.addEventListener("click",e=>{
   const ad=hit("data-addset");if(ad){changeSets(ad.dataset.addset,1);return}
   const ct=hit("data-cutset");if(ct){       // ask first if there's something in the set that would go
     const f=ct.dataset.cutset,R=roundsOf(SETS[f].group||[f]),n=R.length;
-    if(!ct.dataset.sure&&R[n-1].some(([i,k])=>setBoxes(i)[k].value.trim())){ct.dataset.sure=1;ct.textContent="Tap again to remove set "+n;return}
+    if(!ct.dataset.sure&&R[n-1].some(([i,k])=>setBoxes(i)[k].value.trim())){ct.dataset.sure=1;ct.textContent="Tap again to remove "+(SETS[f].group?"round ":"set ")+n;return}
     changeSets(f,-1);return}
   const go=hit("data-go");if(go){openSession(go.dataset.go);return}
   const pk=hit("data-pick");if(pk){         // tap again to clear

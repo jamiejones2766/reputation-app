@@ -167,6 +167,7 @@ ol.steps li:not(:last-child)::after{content:"";position:absolute;left:12px;top:2
 /* Supersets: what to do, then a box for each exercise, set by set */
 .super{margin-top:10px;padding:12px 14px 14px;background:var(--panel2);border-radius:14px}
 .sshead{font-weight:700}
+.sshow{color:var(--soft)}
 .super .ex{padding:12px 0;border-top:0}
 .super .ex+.ex{border-top:1px solid var(--line)}
 .tag{display:inline-grid;place-items:center;width:24px;height:24px;flex:none;border-radius:7px;background:var(--ink);color:#fff;font:700 14px/1 var(--head)}
