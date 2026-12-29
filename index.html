@@ -256,6 +256,25 @@
 <p class="msg" id="im-msg" role="status"></p>
 </dialog>
 
+<dialog id="cal-box" aria-labelledby="cal-h"><form id="cal-form" novalidate>
+<h2 id="cal-h"></h2>
+<fieldset class="calkind"><legend class="q">Type</legend><label class="tick"><input type="radio" name="cal-kind" value="PT"><span>PT</span></label><label class="tick"><input type="radio" name="cal-kind" value="Gym coaching"><span>Gym coaching</span></label></fieldset>
+<label class="q" for="cal-who" id="cal-who-l"></label>
+<input id="cal-who" maxlength="60" list="cal-names" autocomplete="off" aria-describedby="cal-who-n"><datalist id="cal-names"></datalist>
+<p class="sub" id="cal-who-n">Anyone who can see this Google calendar will see it, so leave out health details.</p>
+<label class="q" for="cal-day">Date</label>
+<input type="date" id="cal-day">
+<div class="caltimes"><div><label class="q" for="cal-from">Start</label><input type="time" id="cal-from"></div><div><label class="q" for="cal-to">Finish</label><input type="time" id="cal-to"></div></div>
+<p class="sub">Leave both empty for all day.</p>
+<label class="q" for="cal-place">Where (optional)</label>
+<input id="cal-place" maxlength="120" autocomplete="off">
+<label class="tick" id="cal-weekly-row"><input type="checkbox" id="cal-weekly"><span>Repeat every week</span></label>
+<p class="sub" id="cal-one">This repeats every week. Saving only changes this one.</p>
+<p class="msg" id="cal-msg" role="alert"></p>
+<div class="imbtns"><button type="submit" class="main" id="cal-save">Save</button><button type="button" class="btn2" id="cal-close">Close</button></div>
+<div class="imbtns"><button type="button" class="btn2 calbad" id="cal-del"></button><button type="button" class="btn2 calbad" id="cal-later"></button></div>
+</form></dialog>
+
 <dialog id="dl-box" aria-labelledby="dl-h">
 <h2 id="dl-h"></h2>
 <div id="dl-now"></div>
@@ -303,5 +322,6 @@
 <script src="readiness.js"></script>
 <script src="history.js"></script>
 <script src="agreement.js"></script>
+<script src="coach-cal.js"></script>
 </body>
 </html>

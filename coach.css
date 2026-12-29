@@ -137,3 +137,26 @@
 .cotime .cobtns{margin-top:10px}
 .cotime .msg:empty{display:none}
 .cotime .main{width:auto;min-height:46px;margin:0;padding:8px 18px;font-size:16px}
+
+/* ---------- Coach calendar ---------- */
+.calgo{display:grid;place-items:center;width:46px;padding:0}
+.calgo .ic{transform:rotate(90deg)}
+.calgo.next .ic{transform:rotate(-90deg)}
+#co-main .cohead .main{width:auto;min-height:44px;margin:0;padding:8px 18px;font-size:16px}
+.cocard.coach b{font-weight:700}
+.cocard .state.clash{color:var(--bad);font-weight:600}
+.cohome{margin:0 0 4px;padding:6px 12px;color:var(--soft);font-size:15px;line-height:1.35;overflow-wrap:break-word}
+.cohome span{display:block;font-size:14px}
+#cal-box{width:min(520px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+#cal-box::backdrop{background:rgba(0,0,0,.45)}
+#cal-box label.q{display:block}
+#cal-box .sub{margin-top:6px;font-size:14px}
+#cal-box .msg{min-height:23px;margin-top:10px}
+#cal-box .msg.bad{color:var(--bad)}
+.calkind{display:flex;flex-wrap:wrap;gap:0 28px;margin:14px 0 0;padding:0;border:0}
+.calkind legend{margin:0;padding:0}
+#cal-box .tick{margin:0;padding:10px 0}
+#cal-box #cal-weekly-row{margin-top:8px}
+.caltimes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.calbad{border-color:var(--bad);color:var(--bad)}
+@media(min-width:700px){#cal-box{padding:24px}}

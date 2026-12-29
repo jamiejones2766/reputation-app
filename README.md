@@ -79,6 +79,16 @@ Once you've changed a plan this way, don't run that athlete's original SQL file 
 ## Setting a session time
 On an athlete's page, click a session, then **Set time**. It only changes the line under the session's title. Logged sessions can't be changed, and the app doesn't send the athlete a message.
 
+## Coach calendar
+
+**Calendar** on the dashboard shows a week of one Google Calendar. Google keeps the only copy, so a change in either place shows in both (click **Refresh** to see new changes from Google). Entries whose title starts with "PT" or "Gym coaching" can be added, changed and deleted here. Everything else is only shown.
+
+The page never talks to Google itself. It asks `supabase/functions/coach-calendar`, which checks the login belongs to the coach first. To set it up:
+
+1. In Google Cloud, make a project, switch on the Google Calendar API, make a service account and download a JSON key for it.
+2. In Google Calendar, share the calendar with the service account's email, with "Make changes to events".
+3. In Supabase > Edge Functions, make a function called `coach-calendar` and paste in `index.ts`. Add two secrets: `GOOGLE_SERVICE_ACCOUNT` (the whole key file) and `COACH_CALENDAR_ID` (from the calendar's settings). Never put either in this repo.
+
 ## Hiding an athlete
 Dashboard > open the athlete > **Hide**. They leave the list, "This week" and "To look at", and their new logs won't show there. It's only remembered on that computer, and nothing changes in their app. **Hidden**, under the list, brings them back.
 

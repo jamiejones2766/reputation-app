@@ -3,6 +3,7 @@
 
 const NIGGLE_FLAG=4;                      // niggles at this score or higher show in red
 let team=[];                              // one entry per athlete: {p, plans, plan, logs, own}
+const CAL="calendar";                     // what coAt is while the calendar (coach-cal.js) is on screen
 let coAt=null,coWk=0,coPick=null;         // athlete on screen (null: everyone), week, and the open session or workout
 
 /* ---------- Loading ---------- */
@@ -19,9 +20,9 @@ async function openCoach(at=null){
     return {p,plans:all,plan:now,logs:l,own:o,deals:agreed}}));
   $("coachlist-msg").textContent=people.length?"":"No athletes yet.";
   $("co-when").textContent="Updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
-  coAt=team.some(t=>t.p.id===at)?at:null;coPick=null;
-  if(coAt){standIn(team.find(t=>t.p.id===coAt));coWk=cur}
-  drawCoach();backupNote();show("coach");
+  coAt=at===CAL||team.some(t=>t.p.id===at)?at:null;coPick=null;
+  if(coAt&&coAt!==CAL){standIn(team.find(t=>t.p.id===coAt));coWk=cur}
+  drawCoach();backupNote();show("coach");if(coAt===CAL)loadCal();
 }
 
 // Point the app's helpers (isLogged, clipsOf, ALL, dateOf...) at one athlete
@@ -103,13 +104,13 @@ function tickOff(keys){localStorage.setItem(DONE_KEY,JSON.stringify({keys:[...ne
 
 function drawCoach(){
   const waiting=inbox(),t=team.find(x=>x.p.id===coAt);
-  const side=(label,id,n)=>{const b=button("coperson",null,()=>goTo(id));add(b,el("span","",label),n?el("span","count",n):null);
+  const side=(label,id,n)=>{const b=button("coperson",null,()=>id===CAL?openCal():goTo(id));add(b,el("span","",label),n?el("span","count",n):null);
     if(n)b.setAttribute("aria-label",label+", "+n+" to look at");if(id===coAt)b.setAttribute("aria-current","page");return b};
   const away=team.filter(isHidden),open=hiddenOpen||!!t&&isHidden(t),more=away.length?button("link","Hidden ("+away.length+")",()=>{hiddenOpen=!open;if(t&&isHidden(t))goTo(null);else drawCoach();const m=$("co-hidden");if(m)m.focus({preventScroll:true})}):null;
   if(more){more.id="co-hidden";more.setAttribute("aria-expanded",open)}
-  $("athletes").replaceChildren(side("Everyone",null,waiting.length),...team.filter(x=>!isHidden(x)).map(x=>side(x.p.name,x.p.id,waiting.filter(i=>i.t===x).length)),
+  $("athletes").replaceChildren(side("Everyone",null,waiting.length),side("Calendar",CAL,0),...team.filter(x=>!isHidden(x)).map(x=>side(x.p.name,x.p.id,waiting.filter(i=>i.t===x).length)),
     ...(more?[more]:[]),...(open?away.map(x=>side(x.p.name,x.p.id,0)):[]));
-  $("co-main").replaceChildren(...(t?onePerson(t,waiting):everyone(waiting)));
+  $("co-main").replaceChildren(...(coAt===CAL?calPage():t?onePerson(t,waiting):everyone(waiting)));
 }
 function goTo(id,item){
   coAt=id;coPick=item?item.pick:null;$("coachlist-msg").textContent="";

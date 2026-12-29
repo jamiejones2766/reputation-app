@@ -178,6 +178,17 @@ const Data = (() => {
     check(await client.rpc("delete_athlete", { target: id }));
   }
 
+  /* ---------- Coach calendar (coach only) ---------- */
+
+  // Asks the private function in supabase/functions/coach-calendar, which talks to Google
+  async function calendar(ask) {
+    const { data, error } = await client.functions.invoke("coach-calendar", { body: ask, signal: limit() });
+    if (!error) return data;
+    const r = error.context, sent = r && typeof r.json === "function";
+    const code = sent ? (await r.json().catch(() => ({}))).error : null;
+    throw Object.assign(new Error("Calendar"), { code: sent && r.status === 404 && !code ? "setup" : code, kind: sent ? "other" : "offline" });
+  }
+
   /* ---------- Backup (coach only) ---------- */
 
   // Every row the coach can read, exactly as stored. Supabase sends at most 1,000 rows at a time,
@@ -192,5 +203,5 @@ const Data = (() => {
     return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, upload, clipUrl, saveLink, removeClip, deleteAthlete, backup, changePlan, lastPlan };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
 })();
