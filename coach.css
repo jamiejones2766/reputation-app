@@ -154,6 +154,8 @@
 .calcoach:hover{background:#f0d900}
 .calcoach.gym{background:#b9d6ff}
 .calcoach.gym:hover{background:#a3c8fc}
+.calcoach.event{background:#bfe6c3}
+.calcoach.event:hover{background:#a8dbae}
 .calcoach b{display:block;font-size:15px;font-weight:700}
 .calcoach span{display:block}
 .calcoach .clash{color:#8f1610;font-weight:700}

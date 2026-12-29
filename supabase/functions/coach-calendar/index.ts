@@ -2,7 +2,7 @@
    Google keeps the only copy: nothing from the calendar is stored in the app's database.
 
    Only the coach can use it. It can read the whole calendar, but it only ever changes coaching entries:
-   ones whose title starts with "PT" or "Gym coaching". Anything else is refused here, whatever the page asks.
+   ones whose title starts with "PT", "Gym coaching" or "Event:". Anything else is refused here, whatever the page asks.
 
    Two secrets, set in Supabase > Edge Functions > Secrets. Never put either in this repo:
    GOOGLE_SERVICE_ACCOUNT  the whole key file from Google
@@ -10,9 +10,9 @@
 
 const SITE = "https://app.reputationcoaching.co.uk";
 const ZONE = "Europe/London";
-const COACHING = /^\s*(PT|Gym coaching)\b/i;
+const COACHING = /^\s*(PT\b|Gym coaching\b|Event:)/i;
 const HEADERS = { "Access-Control-Allow-Origin": SITE, "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin", "Content-Type": "application/json", "Cache-Control": "no-store" };
+  "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin", "Content-Type": "application/json", "Cache-Control": "no-store", "X-Link-Version": "2" };
 
 const stop = (status, code) => Object.assign(new Error(code), { status, code });
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: HEADERS });
@@ -108,7 +108,7 @@ const coachingEntry = async id => {
   return e;
 };
 
-async function save({ id, etag, isNew, title, place, day, start, end, weekly }) {
+async function save({ id, etag, isNew, title, place, day, start, end, weekly, until }) {
   const timed = !!(start || end), name = String(title || "").trim().replace(/\s+/g, " "), where = String(place || "").trim().replace(/\s+/g, " ");
   if (!COACHING.test(name) || name.length > 120 || where.length > 120 || !safe(() => realDay(day))) throw stop(400, "bad");
   if (timed && !(TIME.test(start) && TIME.test(end) && start < end)) throw stop(400, "bad");
@@ -116,7 +116,11 @@ async function save({ id, etag, isNew, title, place, day, start, end, weekly }) 
   const body = { summary: name, location: where, start: at(start) || { date: day, dateTime: null, timeZone: null }, end: at(end) || { date: plus(day, 1), dateTime: null, timeZone: null } };
   if (isNew) {
     if (!/^[0-9a-f]{32}$/.test(id || "")) throw stop(400, "bad");
-    if (weekly) body.recurrence = ["RRULE:FREQ=WEEKLY"];
+    if (weekly) {
+      if (until && !safe(() => realDay(until) && until >= day)) throw stop(400, "bad");
+      const last = until ? ";UNTIL=" + until.replace(/-/g, "") + (timed ? "T235959Z" : "") : "";   // the until day counts
+      body.recurrence = ["RRULE:FREQ=WEEKLY" + last];
+    }
     // The page picks the ID, so trying again after a dropped signal can't add it twice
     try { return { item: small(await google("POST", "?sendUpdates=none", { id, ...body })) }; }
     catch (e) { if (e.code === "exists") return { item: small(await coachingEntry(id)) }; throw e; }

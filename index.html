@@ -258,7 +258,7 @@
 
 <dialog id="cal-box" aria-labelledby="cal-h"><form id="cal-form" novalidate>
 <h2 id="cal-h"></h2>
-<fieldset class="calkind"><legend class="q">Type</legend><label class="tick"><input type="radio" name="cal-kind" value="PT"><span>PT</span></label><label class="tick"><input type="radio" name="cal-kind" value="Gym coaching"><span>Gym coaching</span></label></fieldset>
+<fieldset class="calkind"><legend class="q">Type</legend><label class="tick"><input type="radio" name="cal-kind" value="PT"><span>PT</span></label><label class="tick"><input type="radio" name="cal-kind" value="Gym coaching"><span>Gym coaching</span></label><label class="tick"><input type="radio" name="cal-kind" value="Event"><span>Event</span></label></fieldset>
 <label class="q" for="cal-who" id="cal-who-l"></label>
 <input id="cal-who" maxlength="60" list="cal-names" autocomplete="off" aria-describedby="cal-who-n"><datalist id="cal-names"></datalist>
 <p class="sub" id="cal-who-n">Anyone who can see this Google calendar will see it, so leave out health details.</p>
@@ -269,6 +269,7 @@
 <label class="q" for="cal-place">Where (optional)</label>
 <input id="cal-place" maxlength="120" autocomplete="off">
 <label class="tick" id="cal-weekly-row"><input type="checkbox" id="cal-weekly"><span>Repeat every week</span></label>
+<div id="cal-until-row" hidden><label class="q" for="cal-until">Until (the last date it can fall on)</label><input type="date" id="cal-until"><p class="sub">Leave empty to keep it going.</p></div>
 <p class="sub" id="cal-one">This repeats every week. Saving only changes this one.</p>
 <p id="cal-plan" role="status"></p>
 <p class="msg" id="cal-msg" role="alert"></p>

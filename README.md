@@ -81,7 +81,7 @@ On an athlete's page, click a session, then **Set time**. It only changes the li
 
 ## Coach calendar
 
-**Calendar** on the dashboard shows a month of one Google Calendar. Google keeps the only copy, so a change in either place shows in both (click **Refresh** to see new changes from Google). Entries whose title starts with "PT" or "Gym coaching" can be added, changed and deleted here. Everything else is only shown.
+**Calendar** on the dashboard shows a month of one Google Calendar. Google keeps the only copy, so a change in either place shows in both (click **Refresh** to see new changes from Google). Entries whose title starts with "PT", "Gym coaching" or "Event:" can be added, changed and deleted here. Everything else is only shown.
 
 Saving a PT also updates the time in that athlete's plan, if the first name matches and the plan has a session with JJ that day. The box says what will change before you save. It never moves a session to another day, and changes made in Google itself don't reach the plan.
 
