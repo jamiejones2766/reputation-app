@@ -82,13 +82,34 @@
 <img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
 <h1>Welcome</h1>
 <p>This is where you'll find your training and log each session, so JJ can see how it's going and adjust your plan.</p>
-<p>What you log includes health information: effort, niggles, your notes and any form videos. Only you and JJ can see it. You can change your mind at any time and ask JJ to delete it.</p>
+<p>What you log includes health information: effort, niggles, your notes, any form videos and any health check JJ asks you to fill in. Only you and JJ can see it. You can change your mind at any time and ask JJ to delete it.</p>
 <p><a class="link" href="privacy.html" target="_blank" rel="noopener">Read the privacy notice</a></p>
 <label class="tick"><input type="checkbox" id="agree"><span>I've read the privacy notice, and I agree to REPutation Hybrid Coaching storing and using my health information to coach me.</span></label>
 <label class="tick"><input type="checkbox" id="agree-garmin"><span><b>Optional:</b> I also agree to JJ using my Garmin data (sleep, resting heart rate, heart rate variability and running) to plan my training. I can change this at any time in the Readiness tab.</span></label>
 <button type="button" class="main" id="start" disabled>Start training</button>
 <p class="msg" id="consentmsg" role="status"></p>
 <p><button type="button" class="link" id="later">Not now, just show my plan</button></p>
+</div></div>
+
+<div class="screen" id="screen-check" hidden><div class="in narrow">
+<img class="logo" src="logo.png" alt="REPutation Hybrid Coaching" width="817" height="246">
+<h1 id="ck-h" tabindex="-1"></h1>
+<form id="ck-form" novalidate>
+<p id="ck-step" class="sub"></p>
+<p id="ck-intro"></p>
+<div id="ck-qs"></div>
+<div id="ck-sign" hidden>
+<h2>Sign it</h2>
+<label class="tick"><input type="checkbox" id="ck-yes"><span>My answers are true and complete as far as I know. I'll tell JJ before I train again if anything changes. I understand this isn't a medical check.</span></label>
+<label class="field" for="ck-name">Your full name</label>
+<input id="ck-name" autocomplete="name" maxlength="100">
+</div>
+<p class="msg" id="ck-msg" role="alert"></p>
+<button type="submit" class="main" id="ck-go"></button>
+<button type="button" class="btn2" id="ck-back">Back</button>
+<p><button type="button" class="link" data-logout>Log out</button></p>
+</form>
+<div id="ck-done"><p id="ck-say" role="status"></p><button type="button" class="main" id="ck-on">Go to my training</button><p id="ck-signed" class="signed"></p><details class="dlone"><summary><b>See my answers</b></summary><div id="ck-mine"></div></details></div>
 </div></div>
 
 <div class="screen" id="screen-deal" hidden><div class="in narrow">
@@ -216,6 +237,7 @@
 </div>
 <a class="link" href="privacy.html">Privacy notice</a>
 <button type="button" class="link" id="deal-open" hidden>Coaching agreement</button>
+<button type="button" class="link" id="ck-open" hidden>Health check</button>
 <button type="button" class="link" data-logout>Log out</button>
 </footer>
 </div>
@@ -291,6 +313,16 @@
 <div class="imbtns"><button type="button" class="main" id="dl-send" disabled></button><button type="button" class="btn2" data-dl-close>Close</button></div>
 </dialog>
 
+<dialog id="cb-box" aria-labelledby="cb-h">
+<h2 id="cb-h"></h2>
+<div id="cb-now"></div>
+<h3 id="cb-new">Ask for one</h3>
+<p class="sub">It opens before anything else in their app, and they can't get to their plan until they've sent it. Short is the health questions, an emergency contact and a signature. Full has your onboarding questions as well.</p>
+<div class="imbtns"><button type="button" class="btn2" id="cb-full"></button><button type="button" class="btn2" id="cb-short"></button></div>
+<p class="msg" id="cb-msg" role="status"></p>
+<div class="imbtns"><button type="button" class="btn2" data-cb-close>Close</button></div>
+</dialog>
+
 <dialog id="h-box" aria-labelledby="hi-h">
 <h2 id="hi-h">Import past training</h2>
 <p class="sub">1. Copy the request and paste it into the Claude chat that has your plan.</p>
@@ -325,6 +357,7 @@
 <script src="readiness.js"></script>
 <script src="history.js"></script>
 <script src="agreement.js"></script>
+<script src="health.js"></script>
 <script src="coach-cal.js"></script>
 </body>
 </html>

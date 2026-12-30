@@ -738,14 +738,14 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden||!plan||$("screen-app").hidden)return;
   const t=new Date();t.setHours(0,0,0,0);
   if(+t!==+today){if(cur===weekOf(today))cur=weekOf(t);today=t;renderWeek()}
-  if(Date.now()-checkedAt>30000)loadLogs().catch(()=>{});
+  if(Date.now()-checkedAt>30000){loadLogs().catch(()=>{});checkAgain().catch(()=>{})}
 });
 
 /* ==================== OPENING THE APP ==================== */
 
-// Only one of these shows at a time: loading, login, consent, deal (the coaching agreement), coach, app
+// Only one of these shows at a time: loading, login, consent, check (the health check), deal (the coaching agreement), coach, app
 function show(name){
-  ["loading","login","consent","deal","coach","app"].forEach(n=>$("screen-"+n).hidden=n!==name);
+  ["loading","login","consent","check","deal","coach","app"].forEach(n=>$("screen-"+n).hidden=n!==name);
   scrollTo(0,0);
 }
 function loadingText(t,retry){$("loadmsg").textContent=t;$("retry").hidden=!retry;$("loadspin").hidden=!!retry;show("loading")}
@@ -882,7 +882,11 @@ $("garmin-set").addEventListener("click",async()=>{
   catch(e){m.textContent="That didn't save, so nothing has changed. Check your connection and try again."}
   b.disabled=false;
 });
-$("later").addEventListener("click",()=>openAthlete(me).catch(boot));
+// They can say no to storing health information here, but if JJ needs a health check it has to be done another way first
+$("later").addEventListener("click",async()=>{
+  try{await getChecks();if(waitingCheck()){$("consentmsg").textContent="JJ needs your health check before you can see your plan. If you'd rather not do it in the app, message JJ to do it another way.";return}await openAthlete(me)}
+  catch(e){boot()}
+});
 $("consentnow").addEventListener("click",()=>show("consent"));
 
 /* ==================== COACH VIEW ==================== */

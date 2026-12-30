@@ -106,6 +106,14 @@ const Data = (() => {
   const sendAgreement = async (athleteId, title, body, pays, soon) => check(await client.rpc("send_agreement", { target: athleteId, new_title: title, new_body: body, new_pays: pays, new_starts_soon: soon }).abortSignal(limit()));
   const withdrawAgreement = async id => check(await client.rpc("withdraw_agreement", { target: id }).abortSignal(limit()));
 
+  /* ---------- Health checks ---------- */
+
+  const healthChecks = async athleteId => check(await client.from("health_checks").select("id,kind,asked_at,done_at,signed_name,answers,seen_at").eq("athlete_id", athleteId).order("asked_at", { ascending: false }).abortSignal(limit()));
+  const sendHealthCheck = async (id, name, answers) => check(await client.rpc("send_health_check", { target: id, typed_name: name, new_answers: answers }).abortSignal(limit()));
+  const askHealthCheck = async (athleteId, kind) => check(await client.rpc("ask_health_check", { target: athleteId, new_kind: kind }).abortSignal(limit()));
+  const withdrawHealthCheck = async id => check(await client.rpc("withdraw_health_check", { target: id }).abortSignal(limit()));
+  const seenHealthCheck = async id => check(await client.rpc("seen_health_check", { target: id }).abortSignal(limit()));
+
   /* ---------- Past training ---------- */
 
   const HIST_COLS = "kind,day,name,done,in_kg,km,mins,hr,watts";
@@ -199,9 +207,9 @@ const Data = (() => {
       for (let page; (page = check(await client.from(table).select("*").order("id").range(rows.length, rows.length + 999).abortSignal(limit()))).length;) rows.push(...page);
       return rows;
     };
-    const [profiles, plans, logs, own_workouts, readiness, history, agreements] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history", "agreements"].map(all));
-    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements };
+    const [profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history", "agreements", "health_checks"].map(all));
+    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, healthChecks, sendHealthCheck, askHealthCheck, withdrawHealthCheck, seenHealthCheck, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
 })();

@@ -27,11 +27,11 @@
 .cobtns{display:flex;flex-wrap:wrap;gap:8px}
 
 /* Import changes */
-#plan-import,#rd-box,#h-box,#dl-box{width:min(900px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px}
-#plan-import::backdrop,#rd-box::backdrop,#h-box::backdrop,#dl-box::backdrop{background:rgba(0,0,0,.45)}
+#plan-import,#rd-box,#h-box,#dl-box,#cb-box{width:min(900px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+#plan-import::backdrop,#rd-box::backdrop,#h-box::backdrop,#dl-box::backdrop,#cb-box::backdrop{background:rgba(0,0,0,.45)}
 #im-text,#rdi-text,#hi-text,#dl-text{min-height:180px;font-family:ui-monospace,Consolas,monospace}
-#rd-box,#h-box,#dl-box{width:min(560px,100vw - 20px)}
-#rd-box .sub,#h-box .sub,#dl-box .sub{margin:14px 0 8px}
+#rd-box,#h-box,#dl-box,#cb-box{width:min(560px,100vw - 20px)}
+#rd-box .sub,#h-box .sub,#dl-box .sub,#cb-box>.sub{margin:14px 0 8px}
 #rdi-sum:not(:empty),#hi-sum:not(:empty){margin-top:12px;font-weight:600}
 .imbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .imbtns .main{width:auto;margin:0;flex:1 1 220px}
@@ -41,7 +41,7 @@
 .colines li{padding:3px 8px;border-left:3px solid transparent;overflow-wrap:anywhere}
 .colines .out{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
 .colines .in{border-color:var(--ok);background:rgba(20,128,58,.1)}
-@media(min-width:700px){.imtwo{grid-template-columns:1fr 1fr}#plan-import,#rd-box,#h-box,#dl-box{padding:24px}}
+@media(min-width:700px){.imtwo{grid-template-columns:1fr 1fr}#plan-import,#rd-box,#h-box,#dl-box,#cb-box{padding:24px}}
 
 /* To look at */
 .coitem{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
@@ -215,3 +215,12 @@ p.rdsay{margin:10px 0}
 @media(min-width:700px){#cal-box{padding:24px}}
 #cal-plan{margin-top:14px;padding:10px 12px;background:var(--panel2);border-radius:10px;font-size:15px;overflow-wrap:anywhere}
 #cal-plan:empty{display:none}
+
+/* ---------- Health checks ---------- */
+#cb-new{margin-top:22px}
+#cb-now .btn2{margin:4px 0 6px}
+.ckflags{display:grid;gap:6px;margin-bottom:10px;padding:12px;border-radius:10px;background:#fbeceb;overflow-wrap:anywhere}
+.ckrow{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;width:100%;min-height:52px;padding:10px 0;background:none;border:0;border-top:1px solid var(--line);text-align:left}
+.ckrow b{min-width:110px}
+.ckrow:first-of-type{margin-top:8px}
+.ckcall{margin:0 0 10px;font-weight:600;overflow-wrap:anywhere}

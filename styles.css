@@ -476,3 +476,32 @@ select{min-height:44px;padding:8px 12px;background:var(--panel2);color:var(--ink
 .dlone summary{display:grid;gap:2px;min-height:48px;align-content:center;padding:10px 0;cursor:pointer}
 .dlone summary span{font-size:15px;color:var(--soft)}
 #deal-form .field{display:block;margin-top:18px}
+
+/* ---------- Health check ---------- */
+#ck-h:focus{outline:none}
+.ckq{margin:12px 0 0;padding:14px;border:2px solid transparent;border-radius:16px;background:var(--panel)}
+.ckq.miss{border-color:var(--bad)}
+.ckq legend{float:left;width:100%;padding:0;font-weight:600}
+.ckq legend+*{clear:both}
+.ckq .field{margin:0 0 8px}
+.ckq .sub{margin:4px 0 8px;font-size:15px}
+.ckopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding-top:10px}
+.ckopts.yn{grid-template-columns:1fr 1fr}
+.ckopts.rate{grid-template-columns:repeat(5,1fr)}
+.ckopts label{position:relative;display:grid;cursor:pointer}
+.ckopts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ckopts span{display:grid;place-items:center;min-height:48px;padding:6px 10px;border:1px solid var(--edge);border-radius:10px;background:#f7f7f4;font-weight:600;text-align:center}
+.ckopts input:checked+span{background:var(--ink);border-color:var(--ink);color:#fff}
+.ckopts input:focus-visible+span{outline:3px solid #161616;outline-offset:2px}
+.ckends{display:flex;justify-content:space-between;margin-top:6px;font-size:14px;color:var(--soft)}
+.ckmore{padding-top:12px}
+#ck-sign{margin-top:26px}
+#ck-sign .field{margin-top:18px}
+#ck-msg{min-height:23px;margin-top:14px;color:var(--bad);font-weight:600}
+#ck-form .main{margin-top:6px}
+#ck-back{width:100%;min-height:48px;margin-top:10px}
+#ck-mine h3,#cb-now h3{margin:20px 0 4px}
+.cka{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.cka .sub{font-size:15px}
+.cka p+p{margin-top:2px;font-weight:600}
+.cka.yes{padding-left:10px;border-left:4px solid var(--bad)}

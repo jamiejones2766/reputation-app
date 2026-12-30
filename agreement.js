@@ -37,14 +37,17 @@ function saveDeal(d){
 /* ---------- The athlete ---------- */
 
 async function getDeals(){try{deals=await Data.agreements(me.id)}catch(e){deals=[]}}   // never stops them training
-// After logging in: the agreement first if one is waiting, unless they've said later on this visit
+// After logging in: the health check first if JJ has asked for one, and it can't be skipped.
+// Then the agreement if one is waiting, unless they've said later on this visit
 async function enter(){
+  await getChecks();if(waitingCheck()){showCheck();return}
   await getDeals();const d=waitingDeal();
   if(d&&sessionStorage.getItem("rep-deal-later")!==d.id)showDeal();else await openAthlete(me);
 }
 function dealLinks(){
   const mine=me.role!=="coach";
   $("deal-open").hidden=!mine||!deals.length;$("deal-wait").hidden=!mine||!waitingDeal()||!me.consent_at;
+  $("ck-open").hidden=!mine||!checks.length;
 }
 function showDeal(){
   const w=waitingDeal(),d=w||deals[0];if(!d)return;
