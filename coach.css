@@ -67,10 +67,10 @@
 .nigrow .sub{overflow-wrap:anywhere}
 
 /* Import changes */
-#plan-import,#rd-box,#h-box,#dl-box,#cb-box{width:min(900px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
-#plan-import::backdrop,#rd-box::backdrop,#h-box::backdrop,#dl-box::backdrop,#cb-box::backdrop{background:rgba(0,0,0,.45)}
+#plan-import,#rd-box,#h-box,#dl-box,#cb-box,#cc-box{width:min(900px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#plan-import::backdrop,#rd-box::backdrop,#h-box::backdrop,#dl-box::backdrop,#cb-box::backdrop,#cc-box::backdrop{background:rgba(0,0,0,.45)}
 #im-text,#rdi-text,#hi-text,#dl-text{min-height:180px;font-family:ui-monospace,Consolas,monospace}
-#rd-box,#h-box,#dl-box,#cb-box{width:min(560px,100vw - 20px)}
+#rd-box,#h-box,#dl-box,#cb-box,#cc-box{width:min(560px,100vw - 20px)}
 #rd-box .sub,#h-box .sub,#dl-box .sub,#cb-box>.sub{margin:14px 0 8px}
 #rdi-sum:not(:empty),#hi-sum:not(:empty){margin-top:12px;font-weight:600}
 .imbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -81,7 +81,7 @@
 .colines li{padding:3px 8px;border-left:3px solid transparent;overflow-wrap:anywhere}
 .colines .out{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
 .colines .in{border-color:var(--ok);background:rgba(20,128,58,.1)}
-@media(min-width:700px){.imtwo{grid-template-columns:1fr 1fr}#plan-import,#rd-box,#h-box,#dl-box,#cb-box{padding:24px}}
+@media(min-width:700px){.imtwo{grid-template-columns:1fr 1fr}#plan-import,#rd-box,#h-box,#dl-box,#cb-box,#cc-box{padding:24px}}
 
 /* To look at */
 .coitem{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
@@ -294,3 +294,15 @@ h3+.dayrows{margin-top:0}
   .calsplit{grid-template-columns:minmax(0,1fr) clamp(260px,19vw,320px)}
   #cal-daybox{order:0;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;margin-top:27px}
 }
+
+/* Weekly check-ins */
+.cconoff{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:10px}
+.cconoff p{flex:1 1 260px}
+.ciweek p{padding:4px 0;overflow-wrap:anywhere}
+.cireply{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
+.cireply .field{display:block;margin:12px 0 6px}
+.cireply .sub{margin:8px 0 12px}
+.cireply .btn2{min-height:44px}
+.cireply .upl{margin-top:12px}
+.cireply .imbtns{margin-top:12px}
+.cireply form>.btn2{margin-top:8px}

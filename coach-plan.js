@@ -49,6 +49,7 @@ function claudeText(t){
   const missed=ALL.filter(s=>isPast(s)&&!isLogged(s));
   if(missed.length)say("","PLANNED BUT NOT LOGGED",...missed.map(s=>"- Week "+(s.w+1)+", "+dayName(dateOf(s.w,dayIndex(s)))+": "+s.title));
   if(own.length)say("","ADDED BY THE ATHLETE, OUTSIDE THE PLAN",...own.map(x=>"- "+[dayName(parseDay(x.day)),OWN_KIND[x.kind],anon(x.title),x.minutes&&x.minutes+" min",x.effort&&"effort "+x.effort+"/10",anon(x.notes)].filter(Boolean).join(", ")));
+  say(...ciText(t,anon));
   const weeks=t.plan.data.map((w,i)=>({week:i+1,title:w.t,note:w.n,days:Object.fromEntries(w.d.map((d,k)=>[DN[k],d]))}));
   say("","THE PLAN (JSON, exactly as the app stores it)",...weeks.map(w=>JSON.stringify(w)),
     "","HOW TO GIVE ME CHANGES",

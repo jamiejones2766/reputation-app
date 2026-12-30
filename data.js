@@ -54,7 +54,7 @@ const Data = (() => {
 
   /* ---------- People and plans ---------- */
 
-  const profile = async id => check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness").eq("id", id).abortSignal(limit()).maybeSingle());
+  const profile = async id => check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness,check_ins").eq("id", id).abortSignal(limit()).maybeSingle());
   const giveConsent = async () => check(await client.rpc("give_consent").abortSignal(limit()));
   // The date they agreed to Garmin data being used, or null if they said no
   const setGarmin = async agree => check(await client.rpc("set_garmin_consent", { agree }).abortSignal(limit()));
@@ -66,7 +66,7 @@ const Data = (() => {
 
   // Coach only: every athlete, each with their most recent log
   async function athletes() {
-    const people = check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness").eq("role", "athlete").order("name").abortSignal(limit()));
+    const people = check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness,check_ins").eq("role", "athlete").order("name").abortSignal(limit()));
     return Promise.all(people.map(async p => ({ ...p,
       last: check(await client.from("logs").select("title,effort,niggle,saved_at").eq("athlete_id", p.id).not("saved_at", "is", null)
         .order("saved_at", { ascending: false }).limit(1).abortSignal(limit()))[0] || null })));
@@ -114,6 +114,21 @@ const Data = (() => {
   const withdrawHealthCheck = async id => check(await client.rpc("withdraw_health_check", { target: id }).abortSignal(limit()));
   const seenHealthCheck = async id => check(await client.rpc("seen_health_check", { target: id }).abortSignal(limit()));
 
+  /* ---------- Weekly check-ins ---------- */
+
+  const checkIns = async athleteId => check(await client.from("check_ins").select("id,week,sent_at,answers,reply,video,video_removed,replied_at,reply_seen_at").eq("athlete_id", athleteId).order("week", { ascending: false }).limit(60).abortSignal(limit()));
+  const sendCheckIn = async (week, answers) => check(await client.rpc("send_check_in", { for_week: week, new_answers: answers }).abortSignal(limit()));
+  const setCheckIns = async (athleteId, wanted) => check(await client.rpc("set_check_ins", { target: athleteId, wanted }).abortSignal(limit()));
+  const replyCheckIn = async (id, reply, video) => check(await client.rpc("reply_check_in", { target: id, new_reply: reply, new_video: video }).abortSignal(limit()));
+  // A video reply goes in the athlete's own private folder. Returns where it is, for replyCheckIn
+  async function uploadReply(athleteId, id, file, onProgress) {
+    const ext = (/\.([a-z0-9]{1,5})$/i.exec(file.name) || [, "mp4"])[1].toLowerCase(), path = `${athleteId}/replies/${id}-${Date.now()}.${ext}`;
+    await putFile(path, file, onProgress);return path;
+  }
+  const deleteReplyFile = async path => check(await client.storage.from(BUCKET).remove([path]));
+  const removeReplyVideo = async (id, path) => { await deleteReplyFile(path); return check(await client.rpc("remove_check_in_video", { target: id }).abortSignal(limit())); };
+  const seenReply = async (id, sent) => check(await client.rpc("seen_check_in_reply", { target: id, sent }).abortSignal(limit()));
+
   /* ---------- Past training ---------- */
 
   const HIST_COLS = "kind,day,name,done,in_kg,km,mins,hr,watts";
@@ -124,11 +139,7 @@ const Data = (() => {
   /* ---------- Form videos ---------- */
 
   // Uploads in 6 MB pieces and picks up where it left off if the signal drops
-  async function upload(athleteId, planId, session, file, onProgress) {
-    const { data } = await client.auth.getSession();
-    if (!data.session) throw Object.assign(new Error("Logged out"), { kind: "loggedout" });
-    const ext = (/\.([a-z0-9]{1,5})$/i.exec(file.name) || [, file.type.split("/")[1] || "mp4"])[1].toLowerCase();
-    const path = `${athleteId}/${session.id}/${Date.now()}.${ext}`;
+  async function putFile(path, file, onProgress) {
     await new Promise((resolve, reject) => {
       new tus.Upload(file, {
         endpoint: CONFIG.supabaseUrl.replace(".supabase.co", ".storage.supabase.co") + "/storage/v1/upload/resumable",
@@ -143,6 +154,13 @@ const Data = (() => {
         onSuccess: resolve, onError: reject,
       }).start();
     });
+  }
+  async function upload(athleteId, planId, session, file, onProgress) {
+    const { data } = await client.auth.getSession();
+    if (!data.session) throw Object.assign(new Error("Logged out"), { kind: "loggedout" });
+    const ext = (/\.([a-z0-9]{1,5})$/i.exec(file.name) || [, file.type.split("/")[1] || "mp4"])[1].toLowerCase();
+    const path = `${athleteId}/${session.id}/${Date.now()}.${ext}`;
+    await putFile(path, file, onProgress);
     // Read the current list first, so a clip added on another device isn't lost
     const row = check(await client.from("logs").select("clips").eq("athlete_id", athleteId).eq("plan_id", planId).eq("sid", session.id).abortSignal(limit()).maybeSingle());
     const clips = ((row && row.clips) || []).concat([{ id: path, type: file.type, name: file.name.slice(0, 80), at: Date.now() }]);
@@ -207,9 +225,9 @@ const Data = (() => {
       for (let page; (page = check(await client.from(table).select("*").order("id").range(rows.length, rows.length + 999).abortSignal(limit()))).length;) rows.push(...page);
       return rows;
     };
-    const [profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history", "agreements", "health_checks"].map(all));
-    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks };
+    const [profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks, check_ins] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history", "agreements", "health_checks", "check_ins"].map(all));
+    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks, check_ins };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, healthChecks, sendHealthCheck, askHealthCheck, withdrawHealthCheck, seenHealthCheck, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
+  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, healthChecks, sendHealthCheck, askHealthCheck, withdrawHealthCheck, seenHealthCheck, checkIns, sendCheckIn, setCheckIns, replyCheckIn, seenReply, uploadReply, deleteReplyFile, removeReplyVideo, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
 })();

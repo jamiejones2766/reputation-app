@@ -805,7 +805,7 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden||!plan||$("screen-app").hidden)return;
   const t=new Date();t.setHours(0,0,0,0);
   if(+t!==+today){if(cur===weekOf(today))cur=weekOf(t);today=t;renderWeek()}
-  if(Date.now()-checkedAt>30000){loadLogs().catch(()=>{});checkAgain().catch(()=>{})}
+  if(Date.now()-checkedAt>30000){loadLogs().catch(()=>{});getCheckIns();checkAgain().catch(()=>{})}
 });
 
 /* ==================== OPENING THE APP ==================== */
@@ -855,7 +855,7 @@ async function openAthlete(p){
   $("coachbar").hidden=!coach;
   $("coachmsg").textContent=coach?"You can look, but only "+p.name+" can log.":"";
   $("danger").hidden=!coach;$("delname").value="";$("delmsg").textContent="";$("delwho").textContent=p.name;
-  $("noconsent").hidden=coach||!!me.consent_at;dealLinks();
+  $("noconsent").hidden=coach||!!me.consent_at;dealLinks();ciCard();getCheckIns();
   if(!plans.length){
     if(coach){show("coach");$("coachlist-msg").textContent=p.name+" doesn't have a plan yet.";return}
     loadingText("Your plan isn't here yet. JJ is still putting it together.",true);$("loadlogout").hidden=false;return;

@@ -158,6 +158,7 @@
 <main>
 <section class="in tab" id="v-plan">
 <p class="sub" id="intro"></p>
+<div id="ci-card" hidden></div>
 <div id="hero" hidden></div>
 <div id="weeks"></div>
 <div class="whead">
@@ -237,6 +238,7 @@
 </div>
 <a class="link" href="privacy.html">Privacy notice</a>
 <button type="button" class="link" id="deal-open" hidden>Coaching agreement</button>
+<button type="button" class="link" id="ci-open" hidden>Check-ins</button>
 <button type="button" class="link" id="ck-open" hidden>Health check</button>
 <button type="button" class="link" data-logout>Log out</button>
 </footer>
@@ -321,6 +323,29 @@
 <div class="imbtns"><button type="button" class="main" id="dl-send" disabled></button><button type="button" class="btn2" data-dl-close>Close</button></div>
 </dialog>
 
+<dialog id="ci-box" aria-labelledby="ci-h"><form id="ci-form" novalidate>
+<h2 id="ci-h"></h2>
+<p class="sub">Only the first question needs an answer. JJ reads these and may use Claude to help plan your training, with your name left out.</p>
+<div id="ci-qs"></div>
+<p class="msg" id="ci-msg" role="alert"></p>
+<button class="main" id="ci-go">Send to JJ</button>
+<button type="button" class="btn2" id="ci-close">Finish it later</button>
+</form></dialog>
+
+<dialog id="cp-box" aria-labelledby="cp-h">
+<h2 id="cp-h">Your check-ins</h2>
+<div id="cp-list"></div>
+<button type="button" class="btn2" id="cp-close">Close</button>
+</dialog>
+
+<dialog id="cc-box" aria-labelledby="cc-h">
+<h2 id="cc-h"></h2>
+<div class="cconoff"><p class="sub" id="cc-now"></p><button type="button" class="btn2" id="cc-set"></button></div>
+<p class="msg" id="cc-msg" role="status"></p>
+<div id="cc-list"></div>
+<div class="imbtns"><button type="button" class="btn2" id="cc-close">Close</button></div>
+</dialog>
+
 <dialog id="cb-box" aria-labelledby="cb-h">
 <h2 id="cb-h"></h2>
 <div id="cb-now"></div>
@@ -366,6 +391,7 @@
 <script src="history.js"></script>
 <script src="agreement.js"></script>
 <script src="health.js"></script>
+<script src="checkin.js"></script>
 <script src="coach-cal.js"></script>
 </body>
 </html>

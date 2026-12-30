@@ -300,8 +300,8 @@ body:not(.can-upload) .up,.read-only .save{display:none}
 #own-add{display:flex;align-items:center;justify-content:center;gap:8px}
 #own-add[hidden]{display:none}
 #c-own-h{margin:24px 0 10px}
-#own,#sure{width:min(520px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
-#own::backdrop,#sure::backdrop{background:rgba(0,0,0,.45)}
+#own,#sure,#ci-box,#cp-box{width:min(520px,100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:20px 16px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#own::backdrop,#sure::backdrop,#ci-box::backdrop,#cp-box::backdrop{background:rgba(0,0,0,.45)}
 #own label.q{display:block}
 #own input[type=date]{display:block;appearance:none;-webkit-appearance:none;text-align:left}
 #own .msg{min-height:23px;margin-top:10px}
@@ -310,7 +310,7 @@ body:not(.can-upload) .up,.read-only .save{display:none}
 #sure p{margin-top:8px}
 #sure ul{margin:8px 0 4px;padding-left:22px}
 #sure li{padding:3px 0;overflow-wrap:anywhere}
-#own .btn2,#sure .btn2{width:100%;margin-top:10px;min-height:48px}
+#own .btn2,#sure .btn2,#ci-box .btn2,#cp-box .btn2{width:100%;margin-top:10px;min-height:48px}
 #own-del{border-color:var(--bad);color:var(--bad)}
 .pick.kind{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pick.kind button{display:grid;place-items:center;align-content:center;gap:2px;min-height:68px;font-size:16px}
@@ -521,3 +521,16 @@ select{min-height:44px;padding:8px 12px;background:var(--panel2);color:var(--ink
 .cka .sub{font-size:15px}
 .cka p+p{margin-top:2px;font-weight:600}
 .cka.yes{padding-left:10px;border-left:4px solid var(--bad)}
+
+/* Weekly check-in */
+.cicard{margin-top:14px;padding:16px;border:1px solid var(--line);border-left:5px solid var(--yellow);border-radius:8px;background:#fff}
+.cicard h2{margin:0}
+.cicard .main{margin-top:10px}
+.cicard .btn2{margin-top:12px;min-height:48px}
+.cicard .btn2+.btn2{margin-left:8px}
+.cicard .msg:empty{display:none}
+.cicard.sent{padding:12px 16px}
+.cicard .said,#cp-list .said,.cireply .said{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.civid{margin-top:12px}
+.civid video{display:block;width:100%;max-height:420px;border-radius:6px;background:#000}
+.ckopts.ci{grid-template-columns:repeat(var(--n),1fr)}
