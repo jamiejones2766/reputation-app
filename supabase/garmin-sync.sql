@@ -112,5 +112,5 @@ commit;
 
 notify pgrst, 'reload schema';
 
--- 10 past the hour, 6 to 10am and 1pm UTC (an hour later on the clock in summer). Only asks about people whose night isn't in yet
-select cron.schedule('garmin-nights', '10 6-10,13 * * *', 'select private.garmin_start(false)');
+-- Half past the hour, 5 to 10am and 1pm UTC (an hour later on the clock in summer, so 8:30 and 10:30 are covered all year). Only asks about people whose night isn't in yet
+select cron.schedule('garmin-nights', '30 5-10,13 * * *', 'select private.garmin_start(false)');

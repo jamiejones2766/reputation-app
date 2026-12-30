@@ -150,8 +150,8 @@ function everyone(waiting){
   const head=add(el("div","cohead"),el("h2","","To look at"));
   if(waiting.length>1){const all=button("link","Mark all done",()=>{if(!all.dataset.sure){all.dataset.sure=1;all.textContent="Tap again to clear all "+waiting.length;return}tickOff(waiting.map(i=>i.key));drawCoach()});head.append(all)}
   return [add(el("section"),el("h1","","Dashboard")),
-    add(el("section","copanel"),el("h2","","This week"),table),
     readinessTeam(),
+    add(el("section","copanel"),el("h2","","This week"),table),
     add(el("section","copanel"),head,waiting.length?list:el("p","sub","All done. New logs and videos show up here."))].filter(Boolean);
 }
 
