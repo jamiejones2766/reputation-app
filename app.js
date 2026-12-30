@@ -608,7 +608,7 @@ function missing(s){
   if(noEffort.length)out.push("Effort for "+(noEffort.length>3?noEffort.length+" exercises":noEffort.join(", ")));
   if(hasScore(s)&&!val("score"))out.push("Your score");
   if(!val("effort"))out.push("Effort for the whole session");
-  if(!val("niggle"))out.push("Niggles (tap 0 if you have none)");else if(+val("niggle")&&!val("nw"))out.push("Where the niggle is");
+  if(!val("niggle"))out.push("Niggles (tap 0 if you have none)");else if(+val("niggle")){if(!val("nw"))out.push("Where the niggle is");if(!val("nd"))out.push("When the niggle came on")}
   return out;
 }
 let asking=null;                          // the session waiting on "Are you sure?"

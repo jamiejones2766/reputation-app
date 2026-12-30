@@ -109,15 +109,17 @@ function nigglesOf(t){
   standIn(t);
   return ALL.filter(s=>isLogged(s)&&logs[s.id].niggle>0).map(s=>({t,s,...niggleInfo(s),notes:logs[s.id].notes,day:dateOf(s.w,dayIndex(s))})).reverse();
 }
-const niggleLine=s=>{const x=niggleInfo(s);return el("p",x.n>=NIGGLE_FLAG?"flag":"","Niggle: "+(x.where||"didn't say where")+". "+(x.when?"Came on: "+x.when:"Didn't say when it came on")+".")};
+// Score, where and when side by side on the session itself
+const niggleBox=s=>{const x=niggleInfo(s),part=(k,v,cls)=>add(el("div"),el("span","",k),el("b",v?cls||"":"sub",v||"Not given"));
+  return add(el("div","nigbox"+(x.n>=NIGGLE_FLAG?" high":"")),part("Niggle",x.n+" out of 10",x.n>=NIGGLE_FLAG?"flag":""),part("Where",x.where),part("Came on",x.when))};
 function nigglePanel(list,title,empty,one){
   const box=add(el("section","copanel"+(one?" one":"")),el("h2","",title));box.id="co-niggles";
   if(!list.length)return add(box,el("p","sub",empty));
-  const rows=el("div","niglist"),top=add(el("div","nigtop"),...["Score",one?null:"Athlete","Where","Came on","Session","Notes"].filter(Boolean).map(h=>el("span","",h)));
+  const rows=el("div","niglist"),top=add(el("div","nigtop"),...["Score",one?null:"Athlete","Where","Date","Came on","Session","Notes"].filter(Boolean).map(h=>el("span","",h)));
   top.setAttribute("aria-hidden","true");rows.append(top);
   list.forEach(x=>{const score=el("span","nigscore"+(x.n>=NIGGLE_FLAG?" high":""),x.n);score.setAttribute("aria-label","Niggle "+x.n+" out of 10");
-    rows.append(add(button("nigrow",null,()=>goTo(x.t.p.id,{pick:x.s.id,w:x.s.w})),score,one?null:el("b","",x.t.p.name),el("span",x.where?"":"sub",x.where||"Didn't say where"),
-      el("span",x.when?"":"sub",x.when||"Didn't say when"),el("span","",x.s.title+", "+dayName(x.day)),el("span","sub",x.notes||"No notes")))});
+    rows.append(add(button("nigrow",null,()=>goTo(x.t.p.id,{pick:x.s.id,w:x.s.w})),score,one?null:el("b","",x.t.p.name),el("span",x.where?"":"sub",x.where||"Where not given"),el("span","",dayName(x.day)),
+      el("span",x.when?"":"sub",x.when||"When not given"),el("span","",x.s.title),el("span","sub",x.notes||"No notes")))});
   return add(box,rows);
 }
 
@@ -131,7 +133,7 @@ function drawCoach(){
   if(more){more.id="co-hidden";more.setAttribute("aria-expanded",open)}
   $("athletes").replaceChildren(side("Everyone",null,waiting.length),side("Calendar",CAL,0),...team.filter(x=>!isHidden(x)).map(x=>side(x.p.name,x.p.id,waiting.filter(i=>i.t===x).length)),
     ...(more?[more]:[]),...(open?away.map(x=>side(x.p.name,x.p.id,0)):[]));
-  $("co-main").replaceChildren(...(coAt===CAL?calPage():t?onePerson(t,waiting):everyone(waiting)));
+  $("co-main").classList.toggle("wide",coAt===CAL);$("co-main").replaceChildren(...(coAt===CAL?calPage():t?onePerson(t,waiting):everyone(waiting)));
 }
 function goTo(id,item){
   coAt=id;coPick=item?item.pick:null;$("coachlist-msg").textContent="";
@@ -206,7 +208,7 @@ function onePerson(t,waiting){
       const c=pickCard(s.id,s.k+(done?" on":""),done?"check":s.k,s.title);
       if(s.k==="coach"&&s.when)add(c,el("span","state",s.when));
       add(c,el("span","state"+(done?" ok":""),done?"Logged":isPast(s)?"Not logged":"Planned"));
-      if(done)add(c,add(el("span","state"),"Effort "+(L.effort??"–")+" · ",niggle(L.niggle,true)));
+      if(done)add(c,add(el("span","state"),"Effort "+(L.effort??"–")+" · ",niggle(L.niggle,true,L.niggle>0&&niggleInfo(s).where)));
       if(clipCount(s))c.append(withIcon(el("span","state vids",clipCount(s)),"video"));
       col.append(c)});
     own.filter(x=>mine(x)===d).forEach(x=>col.append(add(pickCard("own:"+x.id,"own",x.kind,x.title),el("span","state","Added"+(x.effort?" · Effort "+x.effort:"")))));
@@ -236,7 +238,7 @@ function detail(item){
   const L=logs[s.id],done=isLogged(s);
   add(box,el("h2","",s.title),el("p","sub",dayName(dateOf(s.w,dayIndex(s)))+" · "+(done?"Logged "+dayName(new Date(L.savedAt)):"Not logged yet")));
   box.append(timeRow(s));
-  if(done)add(box,stats([["Effort",L.effort],["Niggles",L.niggle],["Score",L.score]]),L.niggle>0?niggleLine(s):null,el("h3","","Notes"),el("p","said",L.notes||"No notes."));
+  if(done)add(box,stats([["Effort",L.effort],["Niggles",L.niggle>0?null:L.niggle],["Score",L.score]]),L.niggle>0?niggleBox(s):null,el("h3","","Notes"),el("p","said",L.notes||"No notes."));
   const clips=clipsOf(s);
   if(clips.length)add(box,el("h3","",clips.every(c=>/^image/.test(c.type||""))?"Photos":"Videos"),add(el("div","clips"),...clips.map(c=>clipEl(c,s))));
   const items=logItems(s);

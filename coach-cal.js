@@ -2,7 +2,7 @@
    Google keeps the only copy, so a change made here or there shows in both. Coaching entries can be
    added, changed and deleted here. Everything else is only shown. */
 
-let calFrom=null,calItems=null,calMsg="",calAsk=0,calEdit=null;   // first of the month on screen, its entries, and the entry in the box
+let calFrom=null,calItems=null,calMsg="",calAsk=0,calEdit=null,calPick=null;   // first of the month on screen, its entries, the entry in the box, and the day in the summary
 
 const calDay=n=>new Date(calFrom.getFullYear(),calFrom.getMonth(),n);               // calDay(1) is the 1st, calDay(0) the day before it
 const thisMonth=()=>new Date(today.getFullYear(),today.getMonth(),1);
@@ -23,13 +23,44 @@ async function loadCal(){
   catch(e){if(ask!==calAsk)return;calMsg=e.code==="setup"?calWords(e):"Couldn't load your calendar. "+calWords(e)}
   if(coAt===CAL)drawCoach();
 }
-const calGo=d=>{calFrom=d;loadCal()};
+const calGo=d=>{calFrom=d;calPick=null;loadCal()};
 
 // Entries on one day. Google's end date for an all-day entry is the day after it finishes.
 const onDay=iso=>(calItems||[]).filter(e=>e.allDay?e.start<=iso&&iso<e.end:e.start.slice(0,10)<=iso&&(iso+"T00:00"<e.end||e.start.slice(0,10)===iso));
 const clock=(e,iso)=>e.allDay?"All day":(e.start.slice(0,10)<iso?"Until ":e.start.slice(11)+(e.end.slice(0,10)>iso?" onwards":" to "))+(e.end.slice(0,10)>iso?"":e.end.slice(11));
 // Two timed entries that overlap, when at least one is coaching
 const clashes=e=>!e.coaching||e.allDay?[]:(calItems||[]).filter(x=>x!==e&&!x.allDay&&x.start<e.end&&e.start<x.end);
+
+/* ---------- One day, beside the month ---------- */
+
+const calShown=()=>calPick||isoDay(+calFrom===+thisMonth()?today:calFrom);
+const isGym=e=>/^\s*gym/i.test(e.title),isEvent=e=>/^\s*event:/i.test(e.title);
+function pickDay(iso){
+  calPick=iso;drawCoach();
+  const b=document.querySelector('.caldate[aria-pressed=true]');if(b)b.focus({preventScroll:true});
+  $("cal-daybox").scrollIntoView({block:"nearest"});
+}
+// What each athlete has on that day: their plan, and anything they added
+function dayTraining(iso){
+  const d=parseDay(iso),out=[];
+  team.filter(t=>t.plan&&!isHidden(t)).forEach(t=>{
+    standIn(t);const n=Math.round((d-START)/864e5),w=Math.floor(n/7),inPlan=n>=0&&w<W.length,row=(title,state,cls,item)=>out.push({t,title,state,cls,item});
+    if(inPlan)W[w].d[n%7].filter(s=>s.k!=="rest").forEach(s=>{const L=logs[s.id],done=isLogged(s),x=niggleInfo(s);
+      row(s.title,done?"Logged"+(L.effort!=null?" · Effort "+L.effort:"")+(x.n>0?" · Niggle "+x.n+(x.where?", "+x.where:""):""):isPast(s)?"Not logged":"Planned",done?(x.n>=NIGGLE_FLAG?"flag":"ok"):isPast(s)?"flag":"",{pick:s.id,w})});
+    own.filter(x=>x.day===iso).forEach(x=>row(x.title,"Added"+(x.effort?" · Effort "+x.effort:""),"ok",inPlan?{pick:"own:"+x.id,w}:null))});
+  return out;
+}
+function dayBox(){
+  const iso=calShown(),d=parseDay(iso),list=onDay(iso),mine=list.filter(e=>e.coaching),home=list.filter(e=>!e.coaching),box=el("section","copanel");box.id="cal-daybox";
+  const n=(k,one,many)=>k?k+" "+(k>1?many:one):"",timed=mine.filter(e=>!e.allDay&&!isEvent(e)),gym=timed.filter(isGym).length,pts=timed.length-gym;
+  box.append(add(el("div","cohead"),add(el("div"),el("h2","",(+d===+today?"Today, ":"")+dayName(d)),el("p","sub",[n(pts,"PT","PTs"),n(gym,"class","classes"),n(mine.filter(isEvent).length,"event","events")].filter(Boolean).join(", ")||"No coaching")),button("btn2","Add",()=>openEntry(null,iso))));
+  if(mine.length)box.append(add(el("div","dayrows"),...mine.map(e=>{const hit=clashes(e);
+    return add(button("dayrow"+(isGym(e)?" gym":isEvent(e)?" event":""),null,()=>openEntry(e)),el("span","at",e.allDay?"All day":clock(e,iso)),el("b","",e.title),e.place?el("span","sub",e.place):null,hit.length?el("span","clash","Overlaps "+hit.map(x=>x.title).join(", ")):null)})));
+  if(home.length)add(box,el("h3","","Home"),...home.map(e=>add(el("p","dayhome"),e.allDay?null:el("span","sub",clock(e,iso)+" "),e.title)));
+  const train=dayTraining(iso);box.append(el("h3","","Athletes training"));
+  if(!train.length)return add(box,el("p","sub","Nobody has a session."));
+  return add(box,add(el("div","dayrows"),...train.map(x=>add(button("dayrow plain",null,()=>goTo(x.t.p.id,x.item)),el("b","",x.t.p.name),el("span","",x.title),el("span",x.cls||"sub",x.state)))));
+}
 
 function calPage(){
   const now=+calFrom===+thisMonth();
@@ -41,18 +72,18 @@ function calPage(){
   const grid=el("div","calgrid");
   for(let k=0;k<calCount();k++){
     const d=calDay(k+1-calLead()),iso=isoDay(d),list=onDay(iso),out=d.getMonth()!==calFrom.getMonth();
-    const box=el("div","calday"+(out?" out":"")+(+d===+today?" now":"")+(list.length?"":" empty"));
-    const date=add(button("caldate",null,()=>openEntry(null,iso)),el("span","dn",DN[(d.getDay()+6)%7]+" "),el("b","",d.getDate()));
-    date.setAttribute("aria-label",dayName(d)+(+d===+today?", today":"")+": add to calendar");box.append(date);
+    const box=el("div","calday"+(out?" out":"")+(+d===+today?" now":"")+(iso===calShown()?" chosen":"")+(list.length?"":" empty"));
+    const date=add(button("caldate",null,()=>pickDay(iso)),el("span","dn",DN[(d.getDay()+6)%7]+" "),el("b","",d.getDate()));
+    date.setAttribute("aria-label",dayName(d)+(+d===+today?", today":""));date.setAttribute("aria-pressed",iso===calShown());box.append(date);
     list.forEach(e=>{
       const time=clock(e,iso);
       if(!e.coaching){box.append(add(el("p","cohome"),e.allDay?null:el("span","",time),e.title));return}
-      const c=add(button("calcoach"+(/^\s*gym/i.test(e.title)?" gym":/^\s*event:/i.test(e.title)?" event":""),null,()=>openEntry(e)),el("b","",e.title),el("span","",time),e.place?el("span","",e.place):null),hit=clashes(e);
+      const c=add(button("calcoach"+(isGym(e)?" gym":isEvent(e)?" event":""),null,()=>openEntry(e)),el("b","",e.title),el("span","",time),e.place?el("span","",e.place):null),hit=clashes(e);
       if(hit.length)c.append(el("span","clash","Overlaps "+hit.map(x=>x.title).join(", ")));
       box.append(c)});
     grid.append(box);
   }
-  return [top,add(el("div"),names,grid),el("p","sub","Click a date to add something, or a coloured entry to change it. Home entries can only be changed in Google Calendar.")];
+  return [top,add(el("div","calsplit"),add(el("div"),names,grid),dayBox()),el("p","sub","Click a date to see that day, or a coloured entry to change it. Home entries can only be changed in Google Calendar.")];
 }
 
 function calArrow(label,cls,n){const b=button("btn2 calgo "+cls,null,()=>calGo(new Date(calFrom.getFullYear(),calFrom.getMonth()+n,1)));b.setAttribute("aria-label",label);return withIcon(b,"chev")}
