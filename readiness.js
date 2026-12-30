@@ -193,8 +193,8 @@ document.querySelector("[data-rd-close]").addEventListener("click",()=>$("rd-box
 
 /* ---------- The coach dashboard: the last 7 days ---------- */
 
-// Only athletes whose Readiness tab is on. Each one's nights are kept on their entry in team, as t.rd
-const RD_DAYS=7,rdShown=t=>t.p.sees_readiness;
+// Athletes whose Readiness tab is on, and those whose numbers only the coach sees (coach_readiness). Each one's nights are kept on their entry in team, as t.rd
+const RD_DAYS=7,rdQuiet=t=>t.p.coach_readiness&&!t.p.sees_readiness,rdShown=t=>t.p.sees_readiness||rdQuiet(t);
 async function teamReadiness(){
   const mine=team;                                                                          // left behind if the dashboard loads again
   await Promise.all(mine.filter(rdShown).map(async t=>{
@@ -221,17 +221,27 @@ function rdSay(t){
   if(!t.rd.list.length)return ["","No numbers yet"];
   const r=lastDays(t.rd.list)[RD_DAYS-1].r;
   if(!r)return ["",t.rd.failed?"Couldn't get today's numbers. Press Refresh to try again.":"Today's numbers aren't in yet"];
+  if(rdQuiet(t))return ["","Only you see these"];                                            // the numbers, and no verdict
   const s=r.short?r.short.join(", "):r.c==="train"&&!r.from?"":r.why;
   return ["Today: "+r.title,s&&s[0].toUpperCase()+s.slice(1)];
 }
 const rdHead=text=>{const h=add(el("div","cohead"),el("h2","",text)),k=el("div","rdkey");
   [["train","Train as planned"],["easy","Go easy"],["restd","Rest"]].forEach(([c,name])=>k.append(add(el("span"),rdMark({c}),name)));return add(h,k)};
+// Last night's numbers in a row, for someone with no verdict
+function rdLatest(t,days){
+  const n=days[RD_DAYS-1].n,list=t.rd?t.rd.list:[],line=el("span","rdnums");
+  MEASURES.forEach((m,i)=>{const w=n&&rdOut(m,n,list);line.append(add(el("span"),el("small","",["Sleep","Resting HR","HRV"][i]),el("b",w?"flag":"",!n||n[m.k]==null?"–":(i?String(n[m.k]):hm(n[m.k]))+(w?" "+w:""))))});
+  return line;
+}
+// An arrow when a number is outside their normal in the wrong direction
+const rdOut=(m,n,list)=>{const b=normal(m,n,list);return !b||n[m.k]==null?"":m.up?(n[m.k]<=b.lo?"↓":""):(n[m.k]>=b.hi?"↑":"")};
 // Everyone, one row each
 function readinessTeam(){
   const who=team.filter(t=>rdShown(t)&&!isHidden(t));if(!who.length)return null;
   const box=add(el("section","copanel"),rdHead("Readiness, last 7 days"));box.id="co-rd";
   who.forEach(t=>{
     const days=lastDays(t.rd?t.rd.list:[]),[big,small]=rdSay(t),row=button("rdrow",null,()=>goTo(t.p.id)),line=el("span","dots");row.dataset.who=t.p.id;
+    if(rdQuiet(t)){box.append(add(row,el("b","rdwho",t.p.name),rdLatest(t,days),add(el("span","rdsay"),el("span","sub",small))));return}
     days.forEach(({d,r})=>line.append(add(el("span","dot"),el("small","",+d===+today?"Today":DN[(d.getDay()+6)%7]),rdMark(r))));
     row.setAttribute("aria-label",t.p.name+". "+[big,small].filter(Boolean).join(". ")+". "+(t.rd&&t.rd.list.length?"Last 7 days: "+days.map(({d,r})=>DN[(d.getDay()+6)%7]+" "+(r?r.title:"no numbers")).join(", ")+".":""));
     box.append(add(row,el("b","rdwho",t.p.name),line,add(el("span","rdsay"),big?el("b","",big):null,small?el("span","sub",small):null)))});
@@ -240,16 +250,16 @@ function readinessTeam(){
 // One athlete: the verdict and the numbers behind it, day by day
 function readinessWeek(t){
   if(!rdShown(t))return null;
-  const box=add(el("section","copanel"),rdHead("Readiness, last 7 days"));box.id="co-rd";
+  const quiet=rdQuiet(t),box=add(el("section","copanel"),quiet?el("h2","","Garmin, last 7 days"):rdHead("Readiness, last 7 days"));box.id="co-rd";
   const [big,small]=rdSay(t);box.append(add(el("p","rdsay"),big?el("b","",big+". "):null,small?el("span","sub",small):null));
   if(!t.rd||!t.rd.list.length)return box;
   const list=t.rd.list,days=lastDays(list),tb=el("table"),head=el("tr"),body=el("tbody"),cell=(tag,scope,text)=>{const c=el(tag,"",text);if(scope)c.scope=scope;return c};
   head.append(cell("th","col",""),...days.map(({d})=>cell("th","col",DN[(d.getDay()+6)%7]+" "+d.getDate())),cell("th","col","Normal"));
   const verdict=add(el("tr"),cell("th","row","Verdict"),...days.map(({r})=>{const c=el("td"),m=rdMark(r);m.setAttribute("role","img");m.setAttribute("aria-label",r?r.title:"No numbers");return add(c,m)}),el("td","none","–"));
-  body.append(verdict);
+  if(!quiet)body.append(verdict);
   // Shown in red with an arrow when it's outside their normal in the wrong direction
   const row=(name,show,wrong,usual)=>body.append(add(el("tr"),cell("th","row",name),...days.map(({n})=>{const v=n?show(n):null,w=v==null?"":wrong(n);return el("td",v==null?"none":w?"flag":"",v==null?"–":v+(w?" "+w:""))}),el("td","sub",usual)));
-  const last=[...days].reverse().find(x=>x.n),out=m=>n=>{const b=normal(m,n,list);return !b?"":m.up?(n[m.k]<=b.lo?"↓":""):(n[m.k]>=b.hi?"↑":"")},usual=m=>{const b=last&&normal(m,last.n,list);return b?(m.k==="sleep_min"?hm(b.lo):Math.round(b.lo))+" to "+m.fmt(b.hi):"Still learning"};
+  const last=[...days].reverse().find(x=>x.n),out=m=>n=>rdOut(m,n,list),usual=m=>{const b=last&&normal(m,last.n,list);return b?(m.k==="sleep_min"?hm(b.lo):Math.round(b.lo))+" to "+m.fmt(b.hi):"Still learning"};
   const [sl,hr,hv]=MEASURES,val=m=>n=>n[m.k]==null?null:m.k==="sleep_min"?hm(n[m.k]):String(n[m.k]);
   row("Sleep",val(sl),out(sl),usual(sl));
   row("Garmin sleep score",n=>n.sleep_score==null?null:String(n.sleep_score),n=>n.sleep_score<MIN_SCORE?"↓":"",MIN_SCORE+" or more");

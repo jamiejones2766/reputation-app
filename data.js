@@ -54,7 +54,7 @@ const Data = (() => {
 
   /* ---------- People and plans ---------- */
 
-  const profile = async id => check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness").eq("id", id).abortSignal(limit()).maybeSingle());
+  const profile = async id => check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness").eq("id", id).abortSignal(limit()).maybeSingle());
   const giveConsent = async () => check(await client.rpc("give_consent").abortSignal(limit()));
   // The date they agreed to Garmin data being used, or null if they said no
   const setGarmin = async agree => check(await client.rpc("set_garmin_consent", { agree }).abortSignal(limit()));
@@ -66,7 +66,7 @@ const Data = (() => {
 
   // Coach only: every athlete, each with their most recent log
   async function athletes() {
-    const people = check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness").eq("role", "athlete").order("name").abortSignal(limit()));
+    const people = check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness").eq("role", "athlete").order("name").abortSignal(limit()));
     return Promise.all(people.map(async p => ({ ...p,
       last: check(await client.from("logs").select("title,effort,niggle,saved_at").eq("athlete_id", p.id).not("saved_at", "is", null)
         .order("saved_at", { ascending: false }).limit(1).abortSignal(limit()))[0] || null })));

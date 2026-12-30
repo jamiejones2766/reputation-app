@@ -873,6 +873,7 @@ function garmin(){
   $("garmin-now").textContent=yes?"You've agreed to JJ using your sleep, resting heart rate, heart rate variability and running to plan your training."
     :"JJ isn't allowed to use your Garmin data. If you agree, JJ can use your sleep, resting heart rate, heart rate variability and running to plan your training.";
   if(yes&&me.sees_readiness)$("garmin-now").textContent+=" If you stop sharing, the numbers above and any runs you imported are deleted from the app.";
+  if(yes&&me.coach_readiness&&!me.sees_readiness)$("garmin-now").textContent+=" Each morning the app fetches your sleep, resting heart rate and heart rate variability for JJ. If you stop sharing, they're deleted from the app.";
   $("garmin-set").textContent=yes?"Stop sharing":"I agree";
 }
 $("garmin-set").addEventListener("click",async()=>{
