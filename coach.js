@@ -34,7 +34,7 @@ function standIn(t){athlete=t.p;plans=t.plans;usePlan(t.plan);logs=t.logs;own=t.
 const add=(box,...kids)=>{box.append(...kids.filter(k=>k!=null&&k!==""));return box};
 const withIcon=(node,name)=>{node.insertAdjacentHTML("afterbegin",icon(name));return node};
 const button=(cls,text,go)=>{const b=el("button",cls,text);b.type="button";b.addEventListener("click",go);return b};
-const niggle=(n,words)=>el("span",n>=NIGGLE_FLAG?"flag":"",(words?"Niggle ":"")+(n??"–"));
+const niggle=(n,words,where)=>el("span",n>=NIGGLE_FLAG?"flag":"",(words?"Niggle ":"")+(n??"–")+(where?", "+where:""));
 const kindTile=(k,cls="")=>withIcon(el("span","tile "+cls),k);
 const clipsNow=s=>clipsOf(s).filter(c=>!c.removed);
 const isPast=s=>dateOf(s.w,dayIndex(s))<today;
@@ -93,13 +93,33 @@ function inbox(){
     ALL.forEach(s=>{const L=logs[s.id],clips=clipsNow(s);if(!L||(!L.savedAt&&!clips.length))return;
       const newest=Math.max(L.savedAt||0,...clips.map(c=>c.at||0));
       items.push({key:[t.p.id,t.plan.id,s.id,newest].join("|"),at:newest,t,pick:s.id,w:s.w,kind:s.k,title:s.title,when:dayName(dateOf(s.w,dayIndex(s))),
-        effort:L.effort,niggle:L.niggle,notes:L.notes,clips:clipCount(s),swaps:logItems(s).filter((x,k)=>swapped(s,k)).length})});
+        effort:L.effort,niggle:L.niggle,where:niggleInfo(s).where,notes:L.notes,clips:clipCount(s),swaps:logItems(s).filter((x,k)=>swapped(s,k)).length})});
     own.forEach(x=>items.push({key:[t.p.id,"own",x.id,x.day,x.title,x.effort].join("|"),at:+parseDay(x.day),t,pick:"own:"+x.id,w:weekOf(parseDay(x.day)),kind:x.kind,
       title:x.title,when:dayName(parseDay(x.day)),effort:x.effort,niggle:null,notes:x.notes,clips:"",added:true}))});
   const done=doneItems();
   return items.filter(i=>!done.includes(i.key)).sort((a,b)=>(b.niggle>=NIGGLE_FLAG)-(a.niggle>=NIGGLE_FLAG)||b.at-a.at);
 }
 function tickOff(keys){localStorage.setItem(DONE_KEY,JSON.stringify({keys:[...new Set(doneItems().concat(keys))].slice(-2000)}))}
+
+/* ---------- Niggles ---------- */
+
+const NIGGLE_DAYS=14;                     // how far back the dashboard looks
+// Every session where they gave a niggle a score, newest first
+function nigglesOf(t){
+  standIn(t);
+  return ALL.filter(s=>isLogged(s)&&logs[s.id].niggle>0).map(s=>({t,s,...niggleInfo(s),notes:logs[s.id].notes,day:dateOf(s.w,dayIndex(s))})).reverse();
+}
+const niggleLine=s=>{const x=niggleInfo(s);return el("p",x.n>=NIGGLE_FLAG?"flag":"","Niggle: "+(x.where||"didn't say where")+". "+(x.when?"Came on: "+x.when:"Didn't say when it came on")+".")};
+function nigglePanel(list,title,empty,one){
+  const box=add(el("section","copanel"+(one?" one":"")),el("h2","",title));box.id="co-niggles";
+  if(!list.length)return add(box,el("p","sub",empty));
+  const rows=el("div","niglist"),top=add(el("div","nigtop"),...["Score",one?null:"Athlete","Where","Came on","Session","Notes"].filter(Boolean).map(h=>el("span","",h)));
+  top.setAttribute("aria-hidden","true");rows.append(top);
+  list.forEach(x=>{const score=el("span","nigscore"+(x.n>=NIGGLE_FLAG?" high":""),x.n);score.setAttribute("aria-label","Niggle "+x.n+" out of 10");
+    rows.append(add(button("nigrow",null,()=>goTo(x.t.p.id,{pick:x.s.id,w:x.s.w})),score,one?null:el("b","",x.t.p.name),el("span",x.where?"":"sub",x.where||"Didn't say where"),
+      el("span",x.when?"":"sub",x.when||"Didn't say when"),el("span","",x.s.title+", "+dayName(x.day)),el("span","sub",x.notes||"No notes")))});
+  return add(box,rows);
+}
 
 /* ---------- Drawing ---------- */
 
@@ -127,7 +147,7 @@ function everyone(waiting){
     const row=el("div","coitem"+(i.added?" own":" "+i.kind)),open=button("coopen",null,()=>goTo(i.t.p.id,i));
     add(open,kindTile(i.kind),
       add(el("span","what"),el("b","",i.t.p.name),el("span","",i.title+(i.added?" (added)":"")+", "+i.when)),
-      add(el("span","facts"),i.effort!=null?el("span","","Effort "+i.effort):null,i.niggle!=null?niggle(i.niggle,true):null,i.swaps?el("span","",i.swaps+(i.swaps>1?" swaps":" swap")):null,i.clips?withIcon(el("span","vids",i.clips),"video"):null),
+      add(el("span","facts"),i.effort!=null?el("span","","Effort "+i.effort):null,i.niggle!=null?niggle(i.niggle,true,i.where):null,i.swaps?el("span","",i.swaps+(i.swaps>1?" swaps":" swap")):null,i.clips?withIcon(el("span","vids",i.clips),"video"):null),
       el("span","said",i.notes||""));
     add(row,open,button("btn2","Done",()=>{tickOff([i.key]);drawCoach()}));list.append(row)});
   const table=el("div","coteam");
@@ -147,11 +167,17 @@ function everyone(waiting){
         add(el("span","tally"),el("b","",ss.filter(isLogged).length+" of "+ss.length),el("span","sub","logged")),facts);
     }
     table.append(row)});
+  const live=shown.filter(t=>t.plan),started=live.filter(t=>{standIn(t);return START<=today}),count=pick=>started.reduce((n,t)=>{standIn(t);return n+W[cur].d.flat().filter(s=>s.k!=="rest"&&pick(s)).length},0);
+  const from=new Date(today);from.setDate(from.getDate()-NIGGLE_DAYS);
+  const sore=live.flatMap(nigglesOf).filter(x=>x.day>=from).sort((a,b)=>(b.n>=NIGGLE_FLAG)-(a.n>=NIGGLE_FLAG)||b.day-a.day),high=sore.filter(x=>x.n>=NIGGLE_FLAG).length,missed=count(s=>isPast(s)&&!isLogged(s));
+  const sum=add(el("section","cosum"),...[["Logged this week",count(isLogged)+" of "+count(()=>true)],["Missed this week",missed,missed],["Niggles at "+NIGGLE_FLAG+" or more, "+NIGGLE_DAYS+" days",high,high],["To look at",waiting.length]].map(([k,v,bad])=>add(el("div"),el("span","",k),el("b",bad?"flag":"",v))));
   const head=add(el("div","cohead"),el("h2","","To look at"));
   if(waiting.length>1){const all=button("link","Mark all done",()=>{if(!all.dataset.sure){all.dataset.sure=1;all.textContent="Tap again to clear all "+waiting.length;return}tickOff(waiting.map(i=>i.key));drawCoach()});head.append(all)}
   return [add(el("section"),el("h1","","Dashboard")),
+    sum,
     checksPanel(),
     readinessTeam(),
+    nigglePanel(sore,"Niggles, last "+NIGGLE_DAYS+" days","Nobody has logged a niggle in the last "+NIGGLE_DAYS+" days."),
     add(el("section","copanel"),el("h2","","This week"),table),
     add(el("section","copanel"),head,waiting.length?list:el("p","sub","All done. New logs and videos show up here."))].filter(Boolean);
 }
@@ -189,7 +215,7 @@ function onePerson(t,waiting){
   const early=own.filter(x=>parseDay(x.day)<START||parseDay(x.day)>dateOf(W.length-1,6)),extra=early.length&&add(el("section","copanel"),el("h2","","Added outside the plan's weeks"),
     ...early.map(x=>el("p","",[dayName(parseDay(x.day)),x.title,x.minutes&&x.minutes+" min",x.effort&&"Effort "+x.effort,x.notes].filter(Boolean).join(" · "))));
   return [top,weeks,add(el("section"),el("h2","","Week "+(coWk+1)+": "+W[coWk].t)),board,
-    add(el("div","cosplit"),detail(waiting.find(i=>i.t===t&&i.pick===coPick)),add(el("div","costack"),tests(),runsPanel())),readinessWeek(t),liftTable(),extra||null].filter(Boolean);
+    add(el("div","cosplit"),detail(waiting.find(i=>i.t===t&&i.pick===coPick)),add(el("div","costack"),tests(),runsPanel())),nigglePanel(nigglesOf(t),"Niggles in this plan","No niggles logged in this plan.",true),readinessWeek(t),liftTable(),extra||null].filter(Boolean);
 }
 function pickCard(id,cls,ic,title){
   const b=button("cocard "+cls,null,()=>{coPick=id;drawCoach();const f=document.querySelector(".cocard[aria-pressed=true]");if(f)f.focus({preventScroll:true});$("co-detail").scrollIntoView({block:"nearest"})});
@@ -210,13 +236,13 @@ function detail(item){
   const L=logs[s.id],done=isLogged(s);
   add(box,el("h2","",s.title),el("p","sub",dayName(dateOf(s.w,dayIndex(s)))+" · "+(done?"Logged "+dayName(new Date(L.savedAt)):"Not logged yet")));
   box.append(timeRow(s));
-  if(done)add(box,stats([["Effort",L.effort],["Niggles",L.niggle],["Score",L.score]]),el("h3","","Notes"),el("p","said",L.notes||"No notes."));
+  if(done)add(box,stats([["Effort",L.effort],["Niggles",L.niggle],["Score",L.score]]),L.niggle>0?niggleLine(s):null,el("h3","","Notes"),el("p","said",L.notes||"No notes."));
   const clips=clipsOf(s);
   if(clips.length)add(box,el("h3","",clips.every(c=>/^image/.test(c.type||""))?"Photos":"Videos"),add(el("div","clips"),...clips.map(c=>clipEl(c,s))));
   const items=logItems(s);
   if(items.length){
     const before=i=>{const p=lastTime(s,i);return p?amount(items[i],p.v):"–"};
-    box.append(el("h3","","Exercises"),grid(["Exercise","Planned","Done","Last time"],items.map((x,i)=>{const v=L&&(L.weights||{})[i];return [x.n+(swapped(s,i)?", swapped for "+swapped(s,i):""),x.s,v?amount(x,v):"–",before(i)]})));
+    box.append(el("h3","","Exercises"),grid(["Exercise","Planned","Done","Effort","Last time"],items.map((x,i)=>{const v=L&&(L.weights||{})[i];return [x.n+(swapped(s,i)?", swapped for "+swapped(s,i):""),x.s,v?amount(x,v):"–",exEffort(s,i)||"–",before(i)]})));
   }
   const run=(s.blocks||[]).find(b=>b.t==="run");if(run)add(box,el("h3","","Planned run"),el("p","",run.kind+", "+run.dist+". "+run.target));
   return box;

@@ -70,8 +70,10 @@ const EFFORT=[
   "Very hard. 2 reps left. A few words, not all of them polite.",
   "1 rep left. Questioning your life choices, and your coach.",
   "Nothing left. You and the floor are best friends now."];
+// The short version, for the list beside each exercise
+const EFFORT_SHORT=["Very easy","Very easy","Easy","Easy","Steady","Working","3 reps left","2 reps left","1 rep left","Nothing left"];
 const effortGuide=()=>`<details class="guide"><summary>${icon("chev","chev")}What do the numbers mean?</summary>
-  <p>It's called RPE, short for "rate of perceived exertion". In plain English: how hard did it feel? Score the session as a whole. Low isn't bad and high isn't better, just be honest.</p>
+  <p>It's called RPE, short for "rate of perceived exertion". In plain English: how hard did it feel? For one exercise, score how hard your last set felt. For the whole session, score it all together. Low isn't bad and high isn't better, just be honest.</p>
   <ol>${EFFORT.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>
   <p>Pain isn't effort, so log that under niggles. If you feel dizzy, faint or get chest pain, stop and get help.</p></details>`;
 
@@ -110,6 +112,10 @@ const logItems=s=>s.blocks.flatMap(b=>["sets","station"].includes(b.t)?b.items:[
 // If the kit was taken, an athlete can say what they did instead. It's saved with the weights as "s" and the
 // exercise's position, so {"0":"60","s0":"Leg press"} means 60 on the leg press in place of exercise 0.
 const canSwap=s=>s.k==="strength";
+// Kept with the weights in the same way: "e" and the position is how hard that exercise felt, "nw" is where a niggle is
+// and "nd" is when it came on
+const exEffort=(s,i)=>((logs[s.id]||{}).weights||{})["e"+i]||"";
+const niggleInfo=s=>{const L=logs[s.id]||{},w=L.weights||{};return {n:L.niggle,where:w.nw||"",when:w.nd||""}};
 const swapped=(s,i)=>{const v=((logs[s.id]||{}).weights||{})["s"+i];return typeof v==="string"?v:""};
 const didName=(s,i)=>swapped(s,i)||logItems(s)[i].n;
 const sameName=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
@@ -136,9 +142,11 @@ function exHTML(x,s,i,tag="",amount=x.s){
   return `<div class="ex${n||x.ph==="notes"||x.ph.length>10?" wide":""}">
     <div>${n&&!tag?DONE_TAG:""}${tag?`<i class="tag">${tag}</i>`:""}${name}<span class="r">${esc(amount)}</span>${x.x?`<span class="x">${esc(x.x)}</span>`:""}<span class="prev" id="${s.id}-p${i}"></span></div>
     ${n&&tag?"":n?setsHTML(x,fid,n):`<input id="${fid}" aria-label="${esc(x.n)}, ${esc(x.ph)}" placeholder="${esc(x.ph)}" autocomplete="off">`}
-    ${canSwap(s)?swapHTML(x,s.id+"-s"+i):""}
+    ${tag?"":rpeHTML(x,s.id+"-e"+i)}${canSwap(s)?swapHTML(x,s.id+"-s"+i):""}
   </div>`;
 }
+// How hard one exercise felt. A superset has its own at the end, one for each letter
+const rpeHTML=(x,id,tag="")=>`<div class="rpe"><label for="${id}">${tag?`<i class="tag">${tag}</i>`:""}Effort (RPE)</label><select id="${id}" aria-label="${esc(x.n)}, effort out of 10"><option value="">Pick</option>${EFFORT_SHORT.map((t,k)=>`<option value="${k+1}">${k+1}: ${t}</option>`).join("")}</select></div>`;
 // "3 x 5" in a superset is 3 rounds with 5 in each. Gives {n: rounds, each: "5 reps"}, or null if it isn't written like that
 function perRound(x){
   const m=/^(\d+) x (.+)$/.exec(x.s||"");if(!m||!+m[1])return null;
@@ -154,7 +162,7 @@ function superHTML(list,s,first){
   const each=k=>clear?P[k].each+(P[k].n<top?", first "+(P[k].n===1?"round":roundWord(P[k].n))+" only":""):list[k].s;
   return `<div class="super">${boxed.length?DONE_TAG:""}<p class="sshead">Superset: ${clear?roundWord(top):order}</p>${clear?`<p class="sshow">Each round: ${order}.</p>`:""}${T.map((o,k)=>exHTML(o.x,s,first+k,o.t,each(k))).join("")}
     ${boxed.length?`<div class="rounds" id="${ids[0]}-rows">${roundsHTML(ids)}</div>
-    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every round</button><input type="hidden" id="${o.fid}">`).join("")}${setBtns(ids[0],"round")}`:""}</div>`;
+    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every round</button><input type="hidden" id="${o.fid}">`).join("")}${setBtns(ids[0],"round")}`:""}${T.map((o,k)=>rpeHTML(o.x,s.id+"-e"+(first+k),o.t)).join("")}</div>`;
 }
 // Which sets go in which round. Planned sets keep their place, and an added round has every exercise in it,
 // even when one was planned for fewer sets than the other
@@ -298,6 +306,13 @@ function blockHTML(b,s,first){
   return "";
 }
 
+// Shown once a niggle scores 1 or more: where it is, and what brought it on
+function niggleHTML(s){
+  const id=s.id,when=["Before I started",...new Set(logItems(s).map(x=>x.n)),s.k==="run"?"During the run":"During the session","Afterwards","Not sure"];
+  return `<div class="nigmore" id="${id}-niggle-more" hidden><label class="q" for="${id}-nw">Where is it?</label><input id="${id}-nw" placeholder="like outside of left knee" maxlength="80" autocomplete="off">
+  <label class="q" for="${id}-nd">When did it come on?</label><select id="${id}-nd"><option value="">Pick one</option>${when.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>`;
+}
+
 // Tap buttons for effort and niggles. The hidden input holds the value that gets saved.
 function pickHTML(fid,cls,label,from,to){
   const btns=Array.from({length:to-from+1},(_,i)=>`<button type="button" data-pick="${fid}" data-v="${from+i}" aria-pressed="false">${from+i}</button>`).join("");
@@ -308,8 +323,8 @@ function logHTML(s){
   const id=s.id;
   return `<div class="log"><h4>Log this session</h4>
   ${hasScore(s)?`<label class="q" for="${id}-score">Score</label><input id="${id}-score" placeholder="${scored(s)>1?"one for each part, like 25 / 15":"rounds or time"}" autocomplete="off">`:""}
-  ${pickHTML(id+"-effort","effort","Effort out of 10",1,10)}
-  ${pickHTML(id+"-niggle","niggle","Niggles out of 10 (0 is none)",0,10)}
+  ${pickHTML(id+"-effort","effort","Whole session: effort out of 10",1,10)}
+  ${pickHTML(id+"-niggle","niggle","Niggles out of 10 (0 is none)",0,10)}${niggleHTML(s)}
   <p class="q"><label for="${id}-notes">Notes</label></p>
   <textarea id="${id}-notes" placeholder="Anything JJ should know"></textarea>
   <div class="save" id="${id}-save" data-state="idle"><button type="button" data-save="${id}"><i class="spin"></i>${icon("check")}<span>Save log</span></button><p class="msg" id="${id}-msg" role="status"></p></div>
@@ -477,13 +492,13 @@ $("own-form").addEventListener("input",()=>{ownSay("");resetOwnDelete();localSto
 
 /* ==================== LOG FORM ==================== */
 
-function fieldIds(s){const ids=logItems(s).flatMap((x,i)=>canSwap(s)?[s.id+"-w"+i,s.id+"-s"+i]:[s.id+"-w"+i]);if(hasScore(s))ids.push(s.id+"-score");return ids.concat([s.id+"-effort",s.id+"-niggle",s.id+"-notes"])}
+function fieldIds(s){const ids=logItems(s).flatMap((x,i)=>["w","e",...(canSwap(s)?["s"]:[])].map(k=>s.id+"-"+k+i));if(hasScore(s))ids.push(s.id+"-score");return ids.concat(["effort","niggle","nw","nd","notes"].map(k=>s.id+"-"+k))}
 
 function fill(s){
   const L=logs[s.id];
   fieldIds(s).forEach(fid=>{const e=$(fid);if(!e||e===document.activeElement)return;
     if(fid in drafts)e.value=drafts[fid];
-    else if(L){const k=fid.slice(s.id.length+1);const v=/^w\d+$/.test(k)?(L.weights||{})[k.slice(1)]:/^s\d+$/.test(k)?(L.weights||{})[k]:L[k];e.value=v==null?"":String(v)}
+    else if(L){const k=fid.slice(s.id.length+1);const v=/^w\d+$/.test(k)?(L.weights||{})[k.slice(1)]:/^([se]\d+|nw|nd)$/.test(k)?(L.weights||{})[k]:L[k];e.value=v==null?"":String(v)}
     paintPick(fid);paintSets(fid);if(/-s\d+$/.test(fid))paintSwap(fid)});
   // Strength: show what she lifted last time on the same session
   if(s.k==="strength")logItems(s).forEach((x,i)=>paintPrev(s,i));
@@ -544,7 +559,8 @@ function clipTools(c,s){
 
 
 function paintPick(fid){
-  const v=$(fid).value,say=$(fid+"-say");
+  const v=$(fid).value,say=$(fid+"-say"),more=$(fid+"-more");
+  if(more)more.hidden=!(v>0);
   if(say)say.textContent=v?v+": "+EFFORT[v-1]:"";
   document.querySelectorAll(`[data-pick="${fid}"]`).forEach(b=>{
     b.setAttribute("aria-pressed",b.dataset.v===v);
@@ -571,7 +587,7 @@ function applyAccess(){
   // Coach view, or no consent yet: everything shows, nothing can be changed
   const ok=canLog();
   document.body.classList.toggle("can-upload",ok);document.body.classList.toggle("read-only",!ok);
-  document.querySelectorAll("#days input,#days textarea,#days [data-pick],#days [data-save],#days [data-swap],#days [data-tick]").forEach(e=>e.disabled=!ok);
+  document.querySelectorAll("#days input,#days select,#days textarea,#days [data-pick],#days [data-save],#days [data-swap],#days [data-tick]").forEach(e=>e.disabled=!ok);
 }
 
 // What to tell her when something doesn't save
@@ -581,10 +597,35 @@ const problem=(e,other)=>({
   loggedout:"You've been logged out. Log in again to save. What you typed is kept on this phone.",
 }[navigator.onLine===false?"offline":e&&e.kind]||other);
 
-async function save(id){
+/* What hasn't been filled in yet, in plain words. A set counts if it's ticked or has something in it. */
+function missing(s){
+  const out=[],noEffort=[],val=k=>$(s.id+"-"+k).value.trim();
+  logItems(s).forEach((x,i)=>{
+    const fid=s.id+"-w"+i,name=canSwap(s)&&val("s"+i)||x.n,n=setCount(x)?SETS[fid].n:0;let any=!!val("w"+i)||!!val("e"+i);
+    if(n){const t=setState(fid).t,done=setBoxes(fid).filter((b,k)=>t[k]||b.value.trim()).length;any=done>0;
+      if(any&&done<n)out.push(name+": "+done+" of "+n+" sets done")}
+    if(!any)out.push(name+": not done");else if(!val("e"+i))noEffort.push(name)});
+  if(noEffort.length)out.push("Effort for "+(noEffort.length>3?noEffort.length+" exercises":noEffort.join(", ")));
+  if(hasScore(s)&&!val("score"))out.push("Your score");
+  if(!val("effort"))out.push("Effort for the whole session");
+  if(!val("niggle"))out.push("Niggles (tap 0 if you have none)");else if(+val("niggle")&&!val("nw"))out.push("Where the niggle is");
+  return out;
+}
+let asking=null;                          // the session waiting on "Are you sure?"
+function askFirst(id,list){
+  asking=id;$("sure-list").replaceChildren(...list.map(t=>el("li","",t)));$("sure").showModal();$("sure").scrollTop=0;
+}
+$("sure-go").addEventListener("click",()=>{const id=asking;$("sure").close();if(id)save(id,true)});
+$("sure-no").addEventListener("click",()=>$("sure").close());
+$("sure").addEventListener("close",()=>{asking=null});
+
+async function save(id,sure){
   const s=ALL.find(x=>x.id===id);if(!s||busy[id]||!canLog())return;
+  if(!sure){const list=missing(s);if(list.length){askFirst(id,list);return}}
   const weights={};logItems(s).forEach((x,i)=>{const v=$(id+"-w"+i).value.trim().slice(0,150);if(v)weights[i]=v;
-    const w=canSwap(s)?$(id+"-s"+i).value.trim().slice(0,60):"";if(w)weights["s"+i]=w[0].toUpperCase()+w.slice(1)});
+    const w=canSwap(s)?$(id+"-s"+i).value.trim().slice(0,60):"";if(w)weights["s"+i]=w[0].toUpperCase()+w.slice(1);
+    const e=$(id+"-e"+i).value;if(e)weights["e"+i]=e});
+  if(+$(id+"-niggle").value)["nw","nd"].forEach(k=>{const v=$(id+"-"+k).value.trim().slice(0,80);if(v)weights[k]=v});
   const num=e=>e.value===""?null:Number(e.value);
   const doc={sid:id,week:s.w+1,title:s.title,weights,effort:num($(id+"-effort")),niggle:num($(id+"-niggle")),notes:$(id+"-notes").value.trim().slice(0,2000),savedAt:Date.now()};
   if(hasScore(s))doc.score=$(id+"-score").value.trim().slice(0,40);
@@ -772,7 +813,7 @@ async function loadLogs(){
   if(!athlete||athlete.id!==who||plan.id!==which)return;      // moved on while it was loading
   Object.keys(busy).forEach(id=>{if(logs[id])got[id]=logs[id]}); // don't undo a save in progress
   own=mine;logs=got;checkedAt=Date.now();
-  const p=all.find(x=>x.id===which),typing=document.activeElement&&document.activeElement.closest("#days input,#days textarea");
+  const p=all.find(x=>x.id===which),typing=document.activeElement&&document.activeElement.closest("#days input,#days select,#days textarea");
   if(p&&!typing&&!Object.keys(busy).length&&JSON.stringify(p.data)!==JSON.stringify(plan.data)){   // JJ has changed the plan
     const week=cur,open=[...document.querySelectorAll("#days details[open]")].map(e=>e.id);
     plans=all;usePlan(p);cur=week;renderWeek();open.forEach(id=>{const e=$(id);if(e)e.open=true});
