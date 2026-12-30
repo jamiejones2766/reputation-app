@@ -140,6 +140,11 @@ ol.steps li:not(:last-child)::after{content:"";position:absolute;left:12px;top:2
 .sets{margin-top:10px}
 .sets span{display:block;font-size:inherit;font-weight:600;color:var(--ink)}
 .srow,.sets .top{display:grid;grid-template-columns:28px minmax(0,1fr) 104px 48px;gap:8px;padding:0 6px}
+/* With a reps box beside the weight */
+.sets.two .srow,.sets.two .top{grid-template-columns:22px minmax(0,1fr) 74px 58px 48px;gap:6px;padding-inline:4px}
+.sets.two input{padding-inline:8px}
+.rrow.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px}
+.rrow.two .who{grid-column:1/-1}
 .srow{align-items:center;margin-bottom:4px;padding-block:4px;border-radius:6px}
 .srow.on,.round.on,.ex.alldone,.super.alldone{background:var(--done)}
 .srow>span:first-child{text-align:center}

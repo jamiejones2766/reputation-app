@@ -243,8 +243,8 @@ function detail(item){
   if(clips.length)add(box,el("h3","",clips.every(c=>/^image/.test(c.type||""))?"Photos":"Videos"),add(el("div","clips"),...clips.map(c=>clipEl(c,s))));
   const items=logItems(s);
   if(items.length){
-    const before=i=>{const p=lastTime(s,i);return p?amount(items[i],p.v):"–"};
-    box.append(el("h3","","Exercises"),grid(["Exercise","Planned","Done","Effort","Last time"],items.map((x,i)=>{const v=L&&(L.weights||{})[i];return [x.n+(swapped(s,i)?", swapped for "+swapped(s,i):""),x.s,v?amount(x,v):"–",exEffort(s,i)||"–",before(i)]})));
+    const before=i=>{const p=lastTime(s,i);return p?p.text:"–"};
+    box.append(el("h3","","Exercises"),grid(["Exercise","Planned","Done","Effort","Last time"],items.map((x,i)=>{const v=L&&didText(x,L.weights,i).replace(/ x /g,"\u00a0x\u00a0");return [x.n+(swapped(s,i)?", swapped for "+swapped(s,i):""),x.s,v||"–",exEffort(s,i)||"–",before(i)]})));
   }
   const run=(s.blocks||[]).find(b=>b.t==="run");if(run)add(box,el("h3","","Planned run"),el("p","",run.kind+", "+run.dist+". "+run.target));
   return box;
@@ -301,7 +301,7 @@ function runsPanel(){
 // Every lift, week by week
 function liftTable(){
   const lifts=Object.create(null);
-  ALL.filter(s=>s.k==="strength").forEach(s=>logItems(s).forEach((x,i)=>{const v=((logs[s.id]||{}).weights||{})[i];if(v){const n=didName(s,i);(lifts[n]=lifts[n]||W.map(()=>[]))[s.w].push(amount(x,v))}}));
+  ALL.filter(s=>s.k==="strength").forEach(s=>logItems(s).forEach((x,i)=>{const v=didText(x,(logs[s.id]||{}).weights,i);if(v){const n=didName(s,i);(lifts[n]=lifts[n]||W.map(()=>[]))[s.w].push(v)}}));
   const names=Object.keys(lifts),box=add(el("section","copanel"),el("h2","","Weights week by week"));
   return add(box,names.length?grid(["Lift",...W.map((_,w)=>"Week "+(w+1))],names.map(n=>[n,...lifts[n].map(v=>v.join(", ")||"–")])):el("p","sub","No weights logged yet."));
 }

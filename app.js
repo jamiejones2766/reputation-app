@@ -102,6 +102,20 @@ const joinSets=(a,plan=a.length)=>{const v=a.map(t=>t.replace(/\s*\/\s*/g," ").t
   return !v.some(Boolean)?"":v.length===plan&&v.every(t=>t===v[0])?v[0]:v.map(t=>t||"–").concat(v.length===1&&plan>1?"–":[]).join(" / ")};
 // One value stands for every planned set, but not for extra ones
 const splitSets=(v,n,plan=n)=>{const p=setParts(v);return Array.from({length:n},(_,k)=>p.length===1?(k<plan?p[0]:""):p[k]||"").map(t=>t==="–"?"":t)};
+/* Reps go beside the weight, set by set. They're optional, and kept with the weights as "r" and the exercise's position,
+   written the same way: {"0":"45","r0":"10 / 10 / 8"}. The weight itself is saved exactly as it always was.
+   Carries and holds go by distance or time, so they don't get a reps box. */
+const hasReps=x=>x.ph==="kg used"&&setCount(x)>0&&!/^\d+ x \d+(?:\s*(?:-|–|to)\s*\d+)?\s*(?:m|km|s|secs?|seconds?|mins?|minutes?|met(?:re|er)s?|cals?)\b/i.test(x.s);
+// How many sets the saved text covers. One value on its own stands for every planned set
+const setsIn=(plan,...texts)=>{const n=texts.filter(Boolean).map(v=>{const p=setParts(v);return p.length>1?p.length:plan});return n.length?Math.max(...n):plan};
+const oneSet=(w,r)=>{const kg=/^\d+(\.\d+)?$/.test(w)?w+"kg":w;return w&&r?kg+" x "+r:kg||(r?r+" reps":"–")};
+// What was done, like "45kg x 10 / 45kg x 8". Without any reps it reads as it did before
+function didText(x,weights,i){
+  const v=(weights||{})[i],r=(weights||{})["r"+i],plan=setCount(x);
+  if(!r||!plan)return v?amount(x,v):"";
+  const n=setsIn(plan,v,r),R=splitSets(r,n,plan),all=splitSets(v||"",n,plan).map((w,k)=>oneSet(w,R[k]));
+  return all.every(t=>t===all[0])?all[0]+", all "+n+" sets":all.join(" / ");
+}
 // The heaviest set as a number, or NaN if anything isn't a plain weight
 const topSet=v=>{const p=v.split("/").map(t=>t.trim()).filter(t=>t!=="–");return p.every(t=>/^\d+(\.\d+)?\s*(kg)?$/i.test(t))?Math.max(...p.map(parseFloat)):NaN};
 const runDist=s=>{const b=(s.blocks||[]).find(x=>x.t==="run");return b?b.dist:""};
@@ -123,7 +137,7 @@ const sameName=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
 function lastTime(s,i,now=didName(s,i)){
   return ALL.filter(o=>o.title===s.title&&o.w<s.w&&logs[o.id]&&logs[o.id].weights).map(o=>{
     const n=logItems(o).length,is=k=>k<n&&sameName(didName(o,k),now),j=is(i)?i:Array.from({length:n},(_,k)=>k).findIndex(is);
-    return {w:o.w,v:j<0?null:logs[o.id].weights[j]}}).filter(p=>p.v).pop();
+    const L=logs[o.id].weights;return {w:o.w,v:j<0?"":L[j]||"",r:j<0?"":L["r"+j]||"",text:j<0?"":didText(logItems(o)[j],L,j)}}).filter(p=>p.v||p.r).pop();
 }
 const scored=s=>s.blocks.filter(b=>["amrap","fortime","emom"].includes(b.t)).length;
 const hasScore=s=>scored(s)>0;
@@ -162,7 +176,7 @@ function superHTML(list,s,first){
   const each=k=>clear?P[k].each+(P[k].n<top?", first "+(P[k].n===1?"round":roundWord(P[k].n))+" only":""):list[k].s;
   return `<div class="super">${boxed.length?DONE_TAG:""}<p class="sshead">Superset: ${clear?roundWord(top):order}</p>${clear?`<p class="sshow">Each round: ${order}.</p>`:""}${T.map((o,k)=>exHTML(o.x,s,first+k,o.t,each(k))).join("")}
     ${boxed.length?`<div class="rounds" id="${ids[0]}-rows">${roundsHTML(ids)}</div>
-    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same for every round</button><input type="hidden" id="${o.fid}">`).join("")}${setBtns(ids[0],"round")}`:""}${T.map((o,k)=>rpeHTML(o.x,s.id+"-e"+(first+k),o.t)).join("")}</div>`;
+    ${boxed.map(o=>`<button type="button" class="link same" data-same="${o.fid}" hidden>${o.t}: same ${hasReps(o.x)?"weight ":""}for every round</button><input type="hidden" id="${o.fid}">${repsField(o.fid,o.x)}`).join("")}${setBtns(ids[0],"round")}`:""}${T.map((o,k)=>rpeHTML(o.x,s.id+"-e"+(first+k),o.t)).join("")}</div>`;
 }
 // Which sets go in which round. Planned sets keep their place, and an added round has every exercise in it,
 // even when one was planned for fewer sets than the other
@@ -173,7 +187,7 @@ function roundsOf(ids){
 }
 function roundsHTML(ids){
   return roundsOf(ids).map((list,r)=>`<div class="round"><p><b>Round ${r+1}</b></p>${list.map(([f,k])=>{const o=SETS[f],u=unitOf(o.x);
-    return `<div class="rrow"><span class="who"><i class="tag">${o.tag}</i><span data-ssn="${f}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${f}"${u==="kg"?"":" data-plain"}></em></span>${setBox(f,o.x,k,u,r,"round")}</div>`}).join("")}</div>`).join("");
+    return `<div class="rrow${hasReps(o.x)?" two":""}"><span class="who"><i class="tag">${o.tag}</i><span data-ssn="${f}" data-name="${esc(o.x.n)}">${esc(o.x.n)}</span><em data-last="${f}"${u==="kg"?"":" data-plain"}></em></span>${setBox(f,o.x,k,u,r,"round")}</div>`}).join("")}</div>`).join("");
 }
 function itemsHTML(items,s,first){
   let out="";
@@ -200,47 +214,51 @@ function paintSwap(id,open){
 /* ---------- One row per set: a box, a tick, and Add or Remove set ---------- */
 
 const SETS={};                            // what each set of boxes is for, by field ID. n is how many rows are showing
-const setBox=(fid,x,k,u,r=k,word="set")=>`<input data-set="${fid}" aria-label="${esc(x.n)}, ${word} ${r+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off"><button type="button" class="tickset" data-tick="${fid}" data-k="${k}" aria-pressed="false" aria-label="${esc(x.n)}, ${word} ${r+1} done">${icon("check")}</button>`;
+const setBox=(fid,x,k,u,r=k,word="set")=>`<input data-set="${fid}" aria-label="${esc(x.n)}, ${word} ${r+1}, ${u}" placeholder="${u}" maxlength="12" autocomplete="off">${hasReps(x)?`<input data-reps="${fid}" aria-label="${esc(x.n)}, ${word} ${r+1}, reps, optional" placeholder="reps" inputmode="numeric" maxlength="6" autocomplete="off">`:""}<button type="button" class="tickset" data-tick="${fid}" data-k="${k}" aria-pressed="false" aria-label="${esc(x.n)}, ${word} ${r+1} done">${icon("check")}</button>`;
 const setBtns=(fid,word="set")=>`<div class="setbtns"><button type="button" class="link" data-addset="${fid}">Add ${word}</button><button type="button" class="link" data-cutset="${fid}">Remove ${word}</button></div>`;
 // The hidden input holds the sets joined together, which is what gets saved.
 function setsHTML(x,fid,n){
   const u=unitOf(x),s=ALL.find(o=>fid.startsWith(o.id+"-"));SETS[fid]={s,x,i:+fid.split("-w").pop(),plan:n,n,group:null};
-  return `<div class="sets"><div class="top" aria-hidden="true"><span>Set</span><span data-lasthead="${fid}"></span><span>Today, ${u}</span><span>Done</span></div><div id="${fid}-rows">${rowsHTML(fid)}</div></div>
-    <button type="button" class="link same" data-same="${fid}" hidden>Same ${u==="kg"?"weight ":""}for every set</button><input type="hidden" id="${fid}">${setBtns(fid)}`;
+  return `<div class="sets${hasReps(x)?" two":""}"><div class="top" aria-hidden="true"><span>Set</span><span data-lasthead="${fid}"></span>${hasReps(x)?"<span>kg</span><span>Reps</span>":`<span>Today, ${u}</span>`}<span>Done</span></div><div id="${fid}-rows">${rowsHTML(fid)}</div></div>
+    <button type="button" class="link same" data-same="${fid}" hidden>Same ${u==="kg"?"weight ":""}for every set</button><input type="hidden" id="${fid}">${repsField(fid,x)}${setBtns(fid)}`;
 }
 function rowsHTML(fid){
   const o=SETS[fid],u=unitOf(o.x);
   return Array.from({length:o.n},(_,k)=>`<div class="srow"><span>${k+1}</span><em data-last="${fid}"${u==="kg"?"":" data-plain"}></em>${setBox(fid,o.x,k,u)}</div>`).join("");
 }
 const setBoxes=fid=>[...document.querySelectorAll(`[data-set="${fid}"]`)];
+const repBoxes=fid=>[...document.querySelectorAll(`[data-reps="${fid}"]`)];
+const repsId=fid=>fid.replace(/-w(\d+)$/,"-r$1"),repsNow=fid=>{const e=$(repsId(fid));return e?e.value:""};
+const repsField=(fid,x)=>hasReps(x)?`<input type="hidden" id="${repsId(fid)}">`:"";
 // Offer to copy set 1 across while the other sets are empty
 function paintSame(fid){
   const b=setBoxes(fid);if(!b.length)return;
   document.querySelector(`[data-same="${fid}"]`).hidden=!canLog()||b.length<2||!b[0].value.trim()||b.slice(1).some(e=>e.value.trim());
 }
 
-/* Ticks and the number of rows are only kept on the phone, never in the log: {n: rows, t: ticks, v: the text they go with}.
+/* Ticks and the number of rows are only kept on the phone, never in the log: {n: rows, t: ticks, v and r: the weights and reps they go with}.
    If the text has changed since, say on another phone, they're worked out again from what was logged. */
 let marks={};
 const marksKey=()=>"rep-ticks:"+athlete.id+":"+plan.id;
 function setState(fid){
-  const v=$(fid).value,m=marks[fid],p=setParts(v),n=m&&m.v===v?m.n:p.length>1?p.length:SETS[fid].plan;
-  if(m&&m.v===v&&m.t)return {n,t:m.t};
-  const saved=!(fid in drafts)&&isLogged(SETS[fid].s);   // no ticks used: a set with something logged counts as done
-  return {n,t:splitSets(v,n,SETS[fid].plan).map(x=>saved&&!!x)};
+  const v=$(fid).value,r=repsNow(fid),plan=SETS[fid].plan,m=marks[fid],same=m&&m.v===v&&(m.r||"")===r,n=same?m.n:setsIn(plan,v,r);
+  if(same&&m.t)return {n,t:m.t};
+  const saved=!(fid in drafts)&&!(repsId(fid) in drafts)&&isLogged(SETS[fid].s);   // no ticks used: a set with something logged counts as done
+  const R=splitSets(r,n,plan);return {n,t:splitSets(v,n,plan).map((x,k)=>saved&&!!(x||R[k]))};
 }
 // Save what's in the boxes, with the ticks that go with it
-function putSets(fid,vals,t){
-  const e=$(fid),was=e.value;e.value=joinSets(vals,SETS[fid].plan);
-  marks[fid]={n:vals.length,t:t.some(Boolean)?t:null,v:e.value};
+function putSets(fid,vals,t,reps=repBoxes(fid).map(b=>b.value)){
+  const e=$(fid),was=e.value,q=$(repsId(fid)),had=q?q.value:"";e.value=joinSets(vals,SETS[fid].plan);if(q)q.value=joinSets(reps,SETS[fid].plan);
+  marks[fid]={n:vals.length,t:t.some(Boolean)?t:null,v:e.value,...(q&&q.value?{r:q.value}:{})};
   if(canLog())localStorage.setItem(marksKey(),JSON.stringify(marks));
   if(e.value!==was)e.dispatchEvent(new Event("input",{bubbles:true}));
+  if(q&&q.value!==had)q.dispatchEvent(new Event("input",{bubbles:true}));
 }
 // Tapping the tick on an empty set fills it in: the set above, then the planned reps, then last time
 function likelySet(fid,k){
   const x=SETS[fid].x,above=setBoxes(fid).slice(0,k).map(b=>b.value.trim()).filter(Boolean).pop();if(above)return above;
   const plan=unitOf(x)==="kg"||unitOf(x)==="help"?null:/^\d+ x (\d+)(?!\d*\s*-)(?!\d)/.exec(x.s);if(plan)return plan[1];
-  const c=document.querySelectorAll(`[data-last="${fid}"]`)[k];return c?c.textContent.replace(/ kg$/,"").slice(0,12):"";
+  const c=document.querySelectorAll(`[data-last="${fid}"]`)[k];return c?(c.dataset.w||"").slice(0,12):"";
 }
 function tickSet(fid,k){
   const t=[...setState(fid).t],b=setBoxes(fid);t[k]=!t[k];
@@ -255,15 +273,22 @@ function changeSets(first,by){
   else if(R.length<top)ids.forEach(f=>{if(SETS[f].plan>R.length)want[f]=R.length+1});    // put back a planned set
   else{const extra=Math.max(0,...ids.map(f=>SETS[f].n-SETS[f].plan))+1;ids.forEach(f=>{want[f]=SETS[f].plan+extra})}
   Object.keys(want).forEach(f=>{
-    const vals=setBoxes(f).map(b=>b.value),t=[...setState(f).t],n=want[f];
+    const vals=setBoxes(f).map(b=>b.value),reps=repBoxes(f).map(b=>b.value),t=[...setState(f).t],n=want[f];
     while(vals.length<n){vals.push("");t.push(false)}
-    vals.length=t.length=n;SETS[f].n=n;putSets(f,vals,t)});
+    while(reps.length&&reps.length<n)reps.push("");
+    vals.length=t.length=n;if(reps.length)reps.length=n;SETS[f].n=n;putSets(f,vals,t,reps)});
   drawRows(first);
+}
+// Put the saved weights and reps in their boxes
+function fillBoxes(fid,n){
+  const plan=SETS[fid].plan,b=setBoxes(fid),r=repBoxes(fid);
+  splitSets($(fid).value,n,plan).forEach((v,k)=>{b[k].value=v});
+  if(r.length)splitSets(repsNow(fid),n,plan).forEach((v,k)=>{r[k].value=v});
 }
 function drawRows(fid){
   const o=SETS[fid],ids=o.group||[fid];
   $(ids[0]+"-rows").innerHTML=o.group?roundsHTML(ids):rowsHTML(fid);
-  ids.forEach(f=>{const q=SETS[f];splitSets($(f).value,q.n,q.plan).forEach((v,k)=>{setBoxes(f)[k].value=v});
+  ids.forEach(f=>{const q=SETS[f];fillBoxes(f,q.n);
     if(q.s.k==="strength")paintPrev(q.s,q.i);if(q.group&&$(q.s.id+"-s"+q.i))paintSwap(q.s.id+"-s"+q.i);
     paintSame(f);paintDone(f)});
   $(ids[0]+"-rows").querySelectorAll("input,button").forEach(e=>{e.disabled=!canLog()});
@@ -279,17 +304,17 @@ function paintDone(fid){
   delete cut.dataset.sure;cut.textContent="Remove "+(o.group?"round":"set");cut.hidden=n<2;box.querySelector("[data-addset]").hidden=n>=MAX_SETS;
 }
 function paintSets(fid){
-  const b=setBoxes(fid);if(!b.length||b.includes(document.activeElement))return;
+  const b=setBoxes(fid);if(!b.length||b.concat(repBoxes(fid)).includes(document.activeElement))return;
   const o=SETS[fid],n=setState(fid).n;
   if(n!==o.n){o.n=n;drawRows(fid);return}
-  splitSets($(fid).value,n,o.plan).forEach((v,k)=>{b[k].value=v});paintSame(fid);paintDone(fid);
+  fillBoxes(fid,n);paintSame(fid);paintDone(fid);
 }
 
 // Last time's weights, one beside each set
 function paintLast(fid,p){
   const cells=[...document.querySelectorAll(`[data-last="${fid}"]`)];if(!cells.length)return;
-  const v=p?splitSets(p.v,cells.length,SETS[fid].plan):[];
-  cells.forEach((c,k)=>{c.textContent=v[k]?v[k]+(/^[\d.]+$/.test(v[k])&&!("plain" in c.dataset)?" kg":""):""});
+  const split=t=>p?splitSets(t,cells.length,SETS[fid].plan):[],v=split(p&&p.v),r=split(p&&p.r);
+  cells.forEach((c,k)=>{c.dataset.w=v[k]||"";c.textContent=r[k]?oneSet(v[k],r[k]):v[k]?v[k]+(/^[\d.]+$/.test(v[k])&&!("plain" in c.dataset)?" kg":""):""});
   const head=document.querySelector(`[data-lasthead="${fid}"]`);if(head)head.textContent=p?"Last time":"";   // a superset says it beside each set
 }
 
@@ -492,13 +517,13 @@ $("own-form").addEventListener("input",()=>{ownSay("");resetOwnDelete();localSto
 
 /* ==================== LOG FORM ==================== */
 
-function fieldIds(s){const ids=logItems(s).flatMap((x,i)=>["w","e",...(canSwap(s)?["s"]:[])].map(k=>s.id+"-"+k+i));if(hasScore(s))ids.push(s.id+"-score");return ids.concat(["effort","niggle","nw","nd","notes"].map(k=>s.id+"-"+k))}
+function fieldIds(s){const ids=logItems(s).flatMap((x,i)=>["r","w","e",...(canSwap(s)?["s"]:[])].map(k=>s.id+"-"+k+i));if(hasScore(s))ids.push(s.id+"-score");return ids.concat(["effort","niggle","nw","nd","notes"].map(k=>s.id+"-"+k))}
 
 function fill(s){
   const L=logs[s.id];
   fieldIds(s).forEach(fid=>{const e=$(fid);if(!e||e===document.activeElement)return;
     if(fid in drafts)e.value=drafts[fid];
-    else if(L){const k=fid.slice(s.id.length+1);const v=/^w\d+$/.test(k)?(L.weights||{})[k.slice(1)]:/^([se]\d+|nw|nd)$/.test(k)?(L.weights||{})[k]:L[k];e.value=v==null?"":String(v)}
+    else if(L){const k=fid.slice(s.id.length+1);const v=/^w\d+$/.test(k)?(L.weights||{})[k.slice(1)]:/^([rse]\d+|nw|nd)$/.test(k)?(L.weights||{})[k]:L[k];e.value=v==null?"":String(v)}
     paintPick(fid);paintSets(fid);if(/-s\d+$/.test(fid))paintSwap(fid)});
   // Strength: show what she lifted last time on the same session
   if(s.k==="strength")logItems(s).forEach((x,i)=>paintPrev(s,i));
@@ -513,7 +538,7 @@ function fill(s){
 function paintPrev(s,i){
   const x=logItems(s)[i],now=$(s.id+"-s"+i).value.trim(),p=lastTime(s,i,now||x.n);   // goes by the swap, if there is one
   paintLast(s.id+"-w"+i,p);
-  $(s.id+"-p"+i).textContent=p&&!setCount(x)?"Week "+(p.w+1)+": "+amount(x,p.v):"";
+  $(s.id+"-p"+i).textContent=p&&!setCount(x)?"Week "+(p.w+1)+": "+p.text:"";
 }
 
 // One video or photo. The private link is fetched when the clip is drawn, and once more if it has expired.
@@ -602,7 +627,7 @@ function missing(s){
   const out=[],noEffort=[],val=k=>$(s.id+"-"+k).value.trim();
   logItems(s).forEach((x,i)=>{
     const fid=s.id+"-w"+i,name=canSwap(s)&&val("s"+i)||x.n,n=setCount(x)?SETS[fid].n:0;let any=!!val("w"+i)||!!val("e"+i);
-    if(n){const t=setState(fid).t,done=setBoxes(fid).filter((b,k)=>t[k]||b.value.trim()).length;any=done>0;
+    if(n){const t=setState(fid).t,R=repBoxes(fid),done=setBoxes(fid).filter((b,k)=>t[k]||b.value.trim()||R[k]&&R[k].value.trim()).length;any=done>0;
       if(any&&done<n)out.push(name+": "+done+" of "+n+" sets done")}
     if(!any)out.push(name+": not done");else if(!val("e"+i))noEffort.push(name)});
   if(noEffort.length)out.push("Effort for "+(noEffort.length>3?noEffort.length+" exercises":noEffort.join(", ")));
@@ -624,7 +649,8 @@ async function save(id,sure){
   if(!sure){const list=missing(s);if(list.length){askFirst(id,list);return}}
   const weights={};logItems(s).forEach((x,i)=>{const v=$(id+"-w"+i).value.trim().slice(0,150);if(v)weights[i]=v;
     const w=canSwap(s)?$(id+"-s"+i).value.trim().slice(0,60):"";if(w)weights["s"+i]=w[0].toUpperCase()+w.slice(1);
-    const e=$(id+"-e"+i).value;if(e)weights["e"+i]=e});
+    const e=$(id+"-e"+i).value;if(e)weights["e"+i]=e;
+    const r=$(id+"-r"+i);if(r&&r.value.trim())weights["r"+i]=r.value.trim().slice(0,150)});
   if(+$(id+"-niggle").value)["nw","nd"].forEach(k=>{const v=$(id+"-"+k).value.trim().slice(0,80);if(v)weights[k]=v});
   const num=e=>e.value===""?null:Number(e.value);
   const doc={sid:id,week:s.w+1,title:s.title,weights,effort:num($(id+"-effort")),niggle:num($(id+"-niggle")),notes:$(id+"-notes").value.trim().slice(0,2000),savedAt:Date.now()};
@@ -748,7 +774,7 @@ document.addEventListener("click",e=>{
   const ad=hit("data-addset");if(ad){changeSets(ad.dataset.addset,1);return}
   const ct=hit("data-cutset");if(ct){       // ask first if there's something in the set that would go
     const f=ct.dataset.cutset,R=roundsOf(SETS[f].group||[f]),n=R.length;
-    if(!ct.dataset.sure&&R[n-1].some(([i,k])=>setBoxes(i)[k].value.trim())){ct.dataset.sure=1;ct.textContent="Tap again to remove "+(SETS[f].group?"round ":"set ")+n;return}
+    if(!ct.dataset.sure&&R[n-1].some(([i,k])=>[setBoxes(i)[k],repBoxes(i)[k]].some(b=>b&&b.value.trim()))){ct.dataset.sure=1;ct.textContent="Tap again to remove "+(SETS[f].group?"round ":"set ")+n;return}
     changeSets(f,-1);return}
   const go=hit("data-go");if(go){openSession(go.dataset.go);return}
   const pk=hit("data-pick");if(pk){         // tap again to clear
@@ -763,8 +789,8 @@ document.addEventListener("click",e=>{
   const tb=e.target.closest("nav button");if(tb){tab({"t-plan":"plan","t-cal":"cal","t-ready":"ready","t-prog":"prog"}[tb.id]);scrollTo(0,0)}
 });
 document.addEventListener("input",e=>{
-  if(e.target.dataset.set){                 // a set box: update the joined value, which then counts as typed
-    const fid=e.target.dataset.set;putSets(fid,setBoxes(fid).map(b=>b.value),setState(fid).t);paintSame(fid);paintDone(fid);return}
+  if(e.target.dataset.set||e.target.dataset.reps){   // a set box: update the joined value, which then counts as typed
+    const fid=e.target.dataset.set||e.target.dataset.reps;putSets(fid,setBoxes(fid).map(b=>b.value),setState(fid).t);paintSame(fid);paintDone(fid);return}
   if(!e.target.id||!/^w\d+-/.test(e.target.id))return;
   drafts[e.target.id]=e.target.value;keepDrafts();
   const s=ALL.find(x=>e.target.id.startsWith(x.id+"-"));
