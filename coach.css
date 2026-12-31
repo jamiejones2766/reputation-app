@@ -299,3 +299,4 @@ h3+.dayrows{margin-top:0}
 .fdpart{color:#6b6b65}
 #co-main #co-food tbody th{width:14%}
 #co-food :is(th,td){padding-right:14px;white-space:nowrap}
+.cosum .link{display:block;min-height:44px;margin:0;padding:0;font-size:15px;text-align:left}
