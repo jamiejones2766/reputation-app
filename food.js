@@ -112,7 +112,7 @@ function drawFood(){
   $("fd-done-say").hidden=!mine||!list.length;$("fd-done-say").textContent=done?"This day counts towards your averages.":"Tap this when you've logged everything. Only finished days count towards your averages.";
   if(mine)drawQuick(list);drawFoodWeek();
   $("fd-saved").hidden=$("fd-stop").hidden=!mine;if(mine&&!(fdSavedOpen&&$("fd-found").querySelector(".fdsaveedit")))drawSaved();if(mine)showFresh();
-  $("fd-old").hidden=!mine||fd.saved.length>0||fd.entries.length>0;
+  $("fd-old").hidden=!mine||!canMove();
 }
 function foodRow(e){
   const open=fdOpen===e.id,mine=canLog(),box=el("div","fdrow"+(e.check_note?" odd":""));
@@ -333,6 +333,10 @@ function goFoodDay(day){
 
 /* ---------- Moving over from the old Food Log ---------- */
 
+// Offered for two weeks after they agree, until there are days from well before then. Days move last, so that means it's all done
+const MOVE_DAYS=14;
+const canMove=()=>{const from=new Date(food.agreed),before=addDays(isoDay(from),-7);return Date.now()-from<MOVE_DAYS*864e5&&!fd.days.some(d=>d.day<before)};
+
 // Turns the text from Food Log > Settings > Data into rows. The same food always gets the same id, so importing twice adds nothing
 async function readOldFood(text,who){
   const d=JSON.parse(text);if(!d||typeof d.logs!=="object"||!d.logs)throw new Error("Not a food log");
@@ -345,7 +349,7 @@ async function readOldFood(text,who){
       const i=item(e);if(!i)continue;
       const h=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode([who,day,e.id||n].join("|"))))].slice(0,16);h[6]=h[6]&15|64;h[8]=h[8]&63|128;
       const x=h.map(b=>b.toString(16).padStart(2,"0")).join(""),b=e.base&&+e.base.amount>0?e.base:i;
-      entries.push({id:[x.slice(0,8),x.slice(8,12),x.slice(12,16),x.slice(16,20),x.slice(20)].join("-"),day,at:/^[0-2]\d:[0-5]\d$/.test(e.ts)?e.ts:null,...i,check_note:"",phrase:"",base:{amount:+b.amount,kcal:int(b.kcal),protein:int(b.protein),carbs:int(b.carbs),fat:int(b.fat)}});
+      entries.push({id:[x.slice(0,8),x.slice(8,12),x.slice(12,16),x.slice(16,20),x.slice(20)].join("-"),day,at:/^[0-2]\d:[0-5]\d$/.test(e.ts)?e.ts:null,...i,check_note:"",phrase:"",source:"",source_url:"",base:{amount:+b.amount,kcal:int(b.kcal),protein:int(b.protein),carbs:int(b.carbs),fat:int(b.fat)}});
     }
     days.push({day,kind:DAY_KINDS[rec.dayType]?rec.dayType:null,done:null});
   }
@@ -357,12 +361,15 @@ $("fd-old-go").addEventListener("click",async()=>{
   const b=$("fd-old-go"),m=$("fd-old-msg"),who=athlete.id;let got;
   try{got=await readOldFood($("fd-old-text").value,who)}catch(e){m.textContent="That isn't the text from Food Log. In Food Log, open Settings, then Data, and copy all of it.";return}
   if(!got.entries.length&&!got.saved.length){m.textContent="There's no food in that.";return}
-  b.disabled=true;m.textContent="Moving "+got.entries.length+" entries and "+got.saved.length+" saved foods…";
+  let moved=0;b.disabled=true;m.textContent="Moving "+got.entries.length+" entries and "+got.saved.length+" saved foods…";
   try{
-    for(let i=0;i<got.entries.length;i+=200)await Data.saveFood(who,got.entries.slice(i,i+200));
-    if(got.days.length)await Data.saveFoodDay(who,got.days);if(got.saved.length)await Data.rememberFood(who,got.saved);
+    for(let i=0;i<got.entries.length;i+=200){const some=got.entries.slice(i,i+200);await Data.saveFood(who,some);moved+=some.length}
+    // Days and saved foods already in here stay as they are
+    const have=new Set((await Data.foodDays(who,"2000-01-01")).map(d=>d.day)),kept=new Set((await Data.foodSaved(who)).map(s=>s.phrase));
+    const days=got.days.filter(d=>!have.has(d.day)),saved=got.saved.filter(s=>!kept.has(s.phrase));
+    if(saved.length)await Data.rememberFood(who,saved);if(days.length)await Data.saveFoodDay(who,days);
     $("fd-old-text").value="";await loadFood();foodSay("Moved "+got.entries.length+" entries from "+got.days.length+" days, and "+got.saved.length+" saved foods.");
-  }catch(e){m.textContent="Only part of it moved. It's safe to try again: nothing is added twice."}
+  }catch(e){console.error("Moving over",e.message);m.textContent=(moved?moved+" of "+got.entries.length+" entries moved, then it stopped.":"Nothing moved.")+" It's safe to try again: nothing is added twice."+(e.message?" The reason given was: "+String(e.message).slice(0,200):"")}
   b.disabled=false;
 });
 
