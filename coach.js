@@ -143,6 +143,8 @@ function goTo(id,item){
   if(item&&$("co-detail"))$("co-detail").scrollIntoView({block:"nearest"});
 }
 
+let missedOpen=false;                     // whether the list under "Missed this week" is showing
+function showMissed(){const b=button("link",missedOpen?"Hide them":"See which",()=>{missedOpen=!missedOpen;drawCoach();const x=$("co-missed-go");if(x)x.focus({preventScroll:true})});b.id="co-missed-go";b.setAttribute("aria-expanded",missedOpen);return b}
 function everyone(waiting){
   const list=el("div","colist");
   waiting.forEach(i=>{
@@ -171,12 +173,15 @@ function everyone(waiting){
     table.append(row)});
   const live=shown.filter(t=>t.plan),started=live.filter(t=>{standIn(t);return START<=today}),count=pick=>started.reduce((n,t)=>{standIn(t);return n+W[cur].d.flat().filter(s=>s.k!=="rest"&&pick(s)).length},0);
   const from=new Date(today);from.setDate(from.getDate()-NIGGLE_DAYS);
-  const sore=live.flatMap(nigglesOf).filter(x=>x.day>=from).sort((a,b)=>(b.n>=NIGGLE_FLAG)-(a.n>=NIGGLE_FLAG)||b.day-a.day),high=sore.filter(x=>x.n>=NIGGLE_FLAG).length,missed=count(s=>isPast(s)&&!isLogged(s));
-  const sum=add(el("section","cosum"),...[["Logged this week",count(isLogged)+" of "+count(()=>true)],["Missed this week",missed,missed],["Niggles at "+NIGGLE_FLAG+" or more, "+NIGGLE_DAYS+" days",high,high],["To look at",waiting.length]].map(([k,v,bad])=>add(el("div"),el("span","",k),el("b",bad?"flag":"",v))));
+  const sore=live.flatMap(nigglesOf).filter(x=>x.day>=from).sort((a,b)=>(b.n>=NIGGLE_FLAG)-(a.n>=NIGGLE_FLAG)||b.day-a.day),high=sore.filter(x=>x.n>=NIGGLE_FLAG).length;
+  const missed=started.flatMap(t=>{standIn(t);return W[cur].d.flat().filter(s=>s.k!=="rest"&&isPast(s)&&!isLogged(s)).map(s=>({t,s,day:dateOf(s.w,dayIndex(s))}))}).sort((a,b)=>b.day-a.day);
+  const sum=add(el("section","cosum"),...[["Logged this week",count(isLogged)+" of "+count(()=>true)],["Missed this week",missed.length,missed.length],["Niggles at "+NIGGLE_FLAG+" or more, "+NIGGLE_DAYS+" days",high,high],["To look at",waiting.length]].map(([k,v,bad])=>add(el("div"),el("span","",k),el("b",bad?"flag":"",v),k.startsWith("Missed")&&v?showMissed():null)));
+  const missedList=missedOpen&&missed.length?add(el("section","copanel"),el("h2","","Missed this week"),...missed.map(({t,s,day})=>add(button("ckrow",null,()=>goTo(t.p.id,{pick:s.id,w:s.w})),el("b","",t.p.name),el("span","",s.title),el("span","sub",dayName(day))))):null;if(missedList)missedList.id="co-missed";
   const head=add(el("div","cohead"),el("h2","","To look at"));
   if(waiting.length>1){const all=button("link","Mark all done",()=>{if(!all.dataset.sure){all.dataset.sure=1;all.textContent="Tap again to clear all "+waiting.length;return}tickOff(waiting.map(i=>i.key));drawCoach()});head.append(all)}
   return [add(el("section"),el("h1","","Dashboard")),
     sum,
+    missedList,
     checksPanel(),
     ciPanel(),
     readinessTeam(),
