@@ -23,7 +23,7 @@ async function openCoach(at=null){
   coAt=at===CAL||team.some(t=>t.p.id===at)?at:null;coPick=null;
   if(coAt&&coAt!==CAL){standIn(team.find(t=>t.p.id===coAt));coWk=cur}
   drawCoach();backupNote();show("coach");if(coAt===CAL)loadCal();
-  teamReadiness();
+  teamReadiness();teamFood();
 }
 
 // Point the app's helpers (isLogged, clipsOf, ALL, dateOf...) at one athlete
@@ -195,7 +195,7 @@ function onePerson(t,waiting){
   if(!t.plan)return [add(top,add(el("div","cobtns"),agreement,health,checkins,hideButton(t)))];   // an agreement can go out before the plan
   standIn(t);
   top.append(add(el("div","cobtns"),button("btn2","Copy for Claude",()=>copyForClaude(t)),button("btn2","Import changes",()=>openImport(t)),
-    t.p.sees_readiness?button("btn2","Import Garmin",()=>openReadinessImport(t.p)):null,agreement,health,checkins,button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."})),hideButton(t)));
+    t.p.sees_readiness?button("btn2","Import Garmin",()=>openReadinessImport(t.p)):null,agreement,health,checkins,foodButton(t),button("btn2","See what "+t.p.name+" sees",()=>openAthlete(t.p).catch(()=>{show("coach");$("coachlist-msg").textContent="Couldn't open it. Check your connection and try again."})),hideButton(t)));
   const weeks=el("div","coweeks");
   W.forEach((w,i)=>{const ss=w.d.flat().filter(s=>s.k!=="rest"),b=button("",null,()=>{coWk=i;coPick=null;drawCoach()});
     b.setAttribute("aria-pressed",i===coWk);add(b,el("b","","Week "+(i+1)),el("span","",weekDates(i)),el("span","",ss.filter(isLogged).length+" of "+ss.length+" logged"));weeks.append(b)});
@@ -219,7 +219,7 @@ function onePerson(t,waiting){
   const early=own.filter(x=>parseDay(x.day)<START||parseDay(x.day)>dateOf(W.length-1,6)),extra=early.length&&add(el("section","copanel"),el("h2","","Added outside the plan's weeks"),
     ...early.map(x=>el("p","",[dayName(parseDay(x.day)),x.title,x.minutes&&x.minutes+" min",x.effort&&"Effort "+x.effort,x.notes].filter(Boolean).join(" · "))));
   return [top,weeks,add(el("section"),el("h2","","Week "+(coWk+1)+": "+W[coWk].t)),board,
-    add(el("div","cosplit"),detail(waiting.find(i=>i.t===t&&i.pick===coPick)),add(el("div","costack"),tests(),runsPanel())),nigglePanel(nigglesOf(t),"Niggles in this plan","No niggles logged in this plan.",true),readinessWeek(t),liftTable(),extra||null].filter(Boolean);
+    add(el("div","cosplit"),detail(waiting.find(i=>i.t===t&&i.pick===coPick)),add(el("div","costack"),tests(),runsPanel())),nigglePanel(nigglesOf(t),"Niggles in this plan","No niggles logged in this plan.",true),readinessWeek(t),foodPanel(t),liftTable(),extra||null].filter(Boolean);
 }
 function pickCard(id,cls,ic,title){
   const b=button("cocard "+cls,null,()=>{coPick=id;drawCoach();const f=document.querySelector(".cocard[aria-pressed=true]");if(f)f.focus({preventScroll:true});$("co-detail").scrollIntoView({block:"nearest"})});

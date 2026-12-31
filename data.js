@@ -54,7 +54,14 @@ const Data = (() => {
 
   /* ---------- People and plans ---------- */
 
-  const profile = async id => check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness,check_ins").eq("id", id).abortSignal(limit()).maybeSingle());
+  // check_ins is asked for separately, so the app still opens before supabase/check-ins.sql has been run. Until then it's off for everyone
+  const PROFILE_COLS = "id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness";
+  async function withCheckIns(ask) {
+    try { return check(await ask(PROFILE_COLS + ",check_ins")); }
+    catch (e) { if (!/check_ins/.test(e.message) || !/schema cache|does not exist/i.test(e.message)) throw e; }
+    return check(await ask(PROFILE_COLS));
+  }
+  const profile = id => withCheckIns(cols => client.from("profiles").select(cols).eq("id", id).abortSignal(limit()).maybeSingle());
   const giveConsent = async () => check(await client.rpc("give_consent").abortSignal(limit()));
   // The date they agreed to Garmin data being used, or null if they said no
   const setGarmin = async agree => check(await client.rpc("set_garmin_consent", { agree }).abortSignal(limit()));
@@ -66,7 +73,7 @@ const Data = (() => {
 
   // Coach only: every athlete, each with their most recent log
   async function athletes() {
-    const people = check(await client.from("profiles").select("id,name,role,consent_at,garmin_consent_at,sees_readiness,coach_readiness,check_ins").eq("role", "athlete").order("name").abortSignal(limit()));
+    const people = await withCheckIns(cols => client.from("profiles").select(cols).eq("role", "athlete").order("name").abortSignal(limit()));
     return Promise.all(people.map(async p => ({ ...p,
       last: check(await client.from("logs").select("title,effort,niggle,saved_at").eq("athlete_id", p.id).not("saved_at", "is", null)
         .order("saved_at", { ascending: false }).limit(1).abortSignal(limit()))[0] || null })));
@@ -189,6 +196,43 @@ const Data = (() => {
     }
   }
 
+  /* ---------- Food ---------- */
+
+  // Before supabase/food.sql has been run there's no table, which just means Food is off for everyone
+  const noTable = e => /food_|check_ins/.test(e.message) && /schema cache|does not exist/i.test(e.message);
+  const SET_COLS = "athlete_id,is_on,agreed_at,kcal,protein,carbs,fat";
+  const toFoodSet = r => r && ({ athlete_id: r.athlete_id, on: r.is_on, agreed: r.agreed_at, kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat });
+  const foodSettings = async athleteId => toFoodSet(check(await client.from("food_settings").select(SET_COLS).eq("athlete_id", athleteId).abortSignal(limit()).maybeSingle()));
+  const allFoodSettings = async () => check(await client.from("food_settings").select(SET_COLS).abortSignal(limit())).map(toFoodSet);
+  const setFood = async (target, on, t) => check(await client.rpc("set_food", { target, turn_on: on, new_kcal: t.kcal, new_protein: t.protein, new_carbs: t.carbs, new_fat: t.fat }).abortSignal(limit()));
+  const foodConsent = async agree => check(await client.rpc("set_food_consent", { agree }).abortSignal(limit()));
+
+  // Supabase sends at most 1,000 rows at a time, so keep asking until there are none left
+  async function pages(ask) {
+    const rows = [];
+    for (let page; (page = check(await ask().range(rows.length, rows.length + 999).abortSignal(limit()))).length;) { rows.push(...page); if (page.length < 1000) break; }
+    return rows;
+  }
+  const FOOD_COLS = "id,day,at,name,amount,unit,kcal,protein,carbs,fat,base,confidence,note,check_note,phrase,source,source_url";
+  const foodRow = Object.fromEntries.bind(Object);
+  const foodEntries = async (athleteId, from) => (await pages(() => client.from("food_entries").select(FOOD_COLS).eq("athlete_id", athleteId).gte("day", from).order("created_at").order("id"))).map(e => ({ ...e, amount: +e.amount }));
+  const saveFood = async (athleteId, list) => check(await client.from("food_entries").upsert(list.map(e => ({ athlete_id: athleteId, ...foodRow(FOOD_COLS.split(",").map(k => [k, e[k]])) })), { onConflict: "id" }).abortSignal(limit()));
+  const deleteFood = async ids => check(await client.from("food_entries").delete().in("id", ids).abortSignal(limit()));
+  const foodDays = async (athleteId, from) => check(await client.from("food_days").select("day,kind,done").eq("athlete_id", athleteId).gte("day", from).abortSignal(limit()));
+  const saveFoodDay = async (athleteId, days) => check(await client.from("food_days").upsert([].concat(days).map(d => ({ athlete_id: athleteId, day: d.day, kind: d.kind, done: d.done })), { onConflict: "athlete_id,day" }).abortSignal(limit()));
+  const foodSaved = athleteId => pages(() => client.from("food_saved").select("phrase,items").eq("athlete_id", athleteId).order("id", { ascending: false }));
+  const rememberFood = async (athleteId, rows) => check(await client.from("food_saved").upsert([].concat(rows).map(s => ({ athlete_id: athleteId, phrase: s.phrase, items: s.items })), { onConflict: "athlete_id,phrase" }).abortSignal(limit()));
+  const forgetFood = async (athleteId, phrase) => check(await client.from("food_saved").delete().eq("athlete_id", athleteId).eq("phrase", phrase).abortSignal(limit()));
+
+  // Asks the private function in supabase/functions/food-read. Looking something up on the web can take a minute or more
+  async function readFood(ask) {
+    const { data, error } = await client.functions.invoke("food-read", { body: ask, signal: AbortSignal.timeout(120000) });
+    if (!error) return data.items;
+    const r = error.context, sent = r && typeof r.json === "function";
+    const code = sent ? (await r.json().catch(() => ({}))).error : null;
+    throw Object.assign(new Error("Food"), { code: sent && r.status === 404 && !code ? "setup" : code, kind: sent ? "other" : "offline" });
+  }
+
   /* ---------- Coach only: delete an athlete and everything they've stored ---------- */
 
   async function deleteAthlete(id) {
@@ -220,14 +264,18 @@ const Data = (() => {
   // Every row the coach can read, exactly as stored. Supabase sends at most 1,000 rows at a time,
   // so keep asking until there are none left. Videos and login emails aren't included.
   async function backup() {
+    // A food or check-in table that isn't there yet has nothing to back up. Any other problem still stops the backup
+    const food = table => all(table).catch(e => { if (noTable(e)) return []; throw e; });
     const all = async table => {
       const rows = [];
       for (let page; (page = check(await client.from(table).select("*").order("id").range(rows.length, rows.length + 999).abortSignal(limit()))).length;) rows.push(...page);
       return rows;
     };
-    const [profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks, check_ins] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history", "agreements", "health_checks", "check_ins"].map(all));
-    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks, check_ins };
+    const [profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history", "agreements", "health_checks"].map(all));
+    const [food_settings, food_entries, food_days, food_saved, check_ins] = await Promise.all(["food_settings", "food_entries", "food_days", "food_saved", "check_ins"].map(food));
+    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks, food_settings, food_entries, food_days, food_saved, check_ins };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, healthChecks, sendHealthCheck, askHealthCheck, withdrawHealthCheck, seenHealthCheck, checkIns, sendCheckIn, setCheckIns, replyCheckIn, seenReply, uploadReply, deleteReplyFile, removeReplyVideo, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
+  return { foodSettings, allFoodSettings, setFood, foodConsent, foodEntries, saveFood, deleteFood, foodDays, saveFoodDay, foodSaved, rememberFood, forgetFood, readFood,
+    ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, healthChecks, sendHealthCheck, askHealthCheck, withdrawHealthCheck, seenHealthCheck, checkIns, sendCheckIn, setCheckIns, replyCheckIn, seenReply, uploadReply, deleteReplyFile, removeReplyVideo, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
 })();
