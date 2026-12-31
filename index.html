@@ -45,6 +45,8 @@
   <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V6M16 2.8V6"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5C5 15.8 2.8 12.5 2.8 9a4.7 4.7 0 0 1 9.2-1.5A4.7 4.7 0 0 1 21.2 9c0 3.5-2.2 6.8-9.2 11.5z"/><path d="M6.5 11.5H10l1.5-2.5 2 4.5 1.2-2h2.8"/></symbol>
   <symbol id="i-prog" viewBox="0 0 24 24"><path d="M4 20v-6M10 20V9M16 20v-8M22 20V4"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5s1.3-6 3-6z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></symbol>
   <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 11 6-3.5v9l-6-3.5"/></symbol>
 </svg>
@@ -150,6 +152,7 @@
 <button role="tab" id="t-cal" aria-controls="v-cal" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-plan"/></svg>Calendar</button>
 <button role="tab" id="t-ready" aria-controls="v-ready" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>Readiness</button>
 <button role="tab" id="t-prog" aria-controls="v-prog" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-prog"/></svg>Progress</button>
+<button role="tab" id="t-food" aria-controls="v-food" aria-selected="false" hidden><svg class="ic" aria-hidden="true"><use href="#i-food"/></svg>Food</button>
 </nav>
 <p id="noconsent" hidden>You can read your plan, but you can't log yet. <button type="button" class="link" id="consentnow">Read the privacy notice and agree</button></p>
 <p id="deal-wait" class="nudge" hidden>Your coaching agreement is ready. <button type="button" class="link" id="deal-read">Read it and agree</button></p>
@@ -223,6 +226,42 @@
 </div>
 <div id="h-bar" hidden><button type="button" class="btn2" id="h-import">Import past training</button></div>
 <p class="msg" id="h-msg" role="status"></p>
+</section>
+
+<section class="in tab" id="v-food">
+<div id="fd-ask" class="card" hidden>
+<h2>Food log</h2>
+<p>JJ has switched this on for you. It's optional, and the rest of the app works the same without it.</p>
+<p>If you agree, the app stores what you eat and when. Only you and JJ can see it. What you type and any label photos go to Anthropic's AI to work out the calories and macros, without your name. Photos aren't kept in the app.</p>
+<p>The numbers are estimates, not medical advice. If tracking food isn't good for you, leave this off and tell JJ.</p>
+<p id="fd-no-say">You can stop at any time, which deletes everything you've logged here.</p>
+<button type="button" class="main" id="fd-yes">I agree, start my food log</button>
+<p id="fd-ask-say"></p>
+<p class="msg" id="fd-ask-msg" role="status"></p>
+</div>
+<div id="fd-main" hidden>
+<div class="chead"><h2 id="fd-day"></h2><button type="button" class="btn2" id="fd-prev" aria-label="Day before"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button><button type="button" class="btn2" id="fd-next" aria-label="Day after"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></div>
+<div id="fd-yest" class="nudge" hidden><p><b>Was yesterday complete?</b></p><div class="fdbtns"><button type="button" class="btn2" id="fd-y-yes">Yes</button><button type="button" class="btn2" id="fd-y-add">Add more</button><button type="button" class="btn2" id="fd-y-no">Didn't log it all</button></div></div>
+<div class="card" id="fd-sum"><div class="pick" id="fd-kinds" role="group" aria-label="Type of day"></div><p id="fd-why"></p><div id="fd-totals"></div></div>
+<div id="fd-add">
+<label class="q" for="fd-text">What did you eat?</label>
+<textarea id="fd-text" maxlength="2000" placeholder="Like 2 eggs on toast. Put each meal on its own line"></textarea>
+<div class="fdgo"><button type="button" class="main" id="fd-go"><i class="spin"></i><span>Log it</span></button><label class="upl"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span>Label photo</span><input type="file" accept="image/*" id="fd-photo"></label></div>
+<p class="sub">For a label photo, type the name and how much you had first.</p>
+<h3 class="rh" id="fd-quick-h">Tap to log again</h3>
+<div id="fd-quick"></div>
+<button type="button" class="btn2" id="fd-same" hidden></button>
+</div>
+<p class="msg" id="fd-msg" role="status"></p>
+<button type="button" class="btn2" id="fd-undo" hidden></button>
+<div id="fd-list"></div>
+<button type="button" class="btn2" id="fd-done" hidden></button>
+<p class="sub" id="fd-done-say"></p>
+<div class="card"><h3>Last 7 days</h3><div id="fd-week"></div><p id="fd-avg"></p><p id="fd-hard" hidden></p><p class="sub">Faded days aren't finished, so they don't count.</p></div>
+<details class="dlone" id="fd-saved"><summary><b id="fd-saved-n"></b></summary><input id="fd-find" placeholder="Search your saved foods" aria-label="Search your saved foods" autocomplete="off"><div id="fd-found"></div></details>
+<details class="dlone" id="fd-old" hidden><summary><b>Move over from Food Log</b></summary><p class="sub">In Food Log, open Settings, then Data. Copy all of it and paste it here.</p><textarea id="fd-old-text" aria-label="Text from Food Log" spellcheck="false" autocomplete="off"></textarea><button type="button" class="btn2" id="fd-old-go">Move it over</button><p class="msg" id="fd-old-msg" role="status"></p></details>
+<details class="dlone" id="fd-stop"><summary><b>Stop using the food log</b></summary><p class="sub">This withdraws your agreement and deletes your food log. The rest of the app stays the same.</p><button type="button" class="btn2 calbad" id="fd-stop-go">Stop and delete my food log</button><p class="msg" id="fd-stop-msg" role="status"></p></details>
+</div>
 </section>
 </main>
 <div id="rest" role="group" aria-label="Rest timer" hidden><span id="rest-say" role="status">Rest timer</span><output id="rest-clock" role="timer" aria-live="off"></output><button type="button" class="btn2" data-rest="60">60 sec</button><button type="button" class="btn2" data-rest="90">90 sec</button><button type="button" class="btn2" id="rest-stop" hidden>Stop</button></div>
@@ -331,6 +370,18 @@
 <div class="imbtns"><button type="button" class="btn2" data-cb-close>Close</button></div>
 </dialog>
 
+<dialog id="fd-box" aria-labelledby="fdb-h"><form id="fdb-form" novalidate>
+<h2 id="fdb-h"></h2>
+<p class="sub" id="fdb-state"></p>
+<label class="tick"><input type="checkbox" id="fdb-on"><span>Show the Food tab</span></label>
+<p class="q">Targets for a normal day (optional)</p>
+<p class="sub">Leave these empty and they'll see what they've eaten with no targets. Rest, hard and carb load days are worked out from these.</p>
+<div class="fdfour"><label>Calories<input id="fdb-kcal" inputmode="numeric" autocomplete="off"></label><label>Protein (g)<input id="fdb-protein" inputmode="numeric" autocomplete="off"></label><label>Carbs (g)<input id="fdb-carbs" inputmode="numeric" autocomplete="off"></label><label>Fat (g)<input id="fdb-fat" inputmode="numeric" autocomplete="off"></label></div>
+<p class="sub">Switching it off hides the tab but keeps what they've logged.</p>
+<p class="msg" id="fdb-msg" role="alert"></p>
+<div class="imbtns"><button type="submit" class="main" id="fdb-save">Save</button><button type="button" class="btn2" data-fdb-close>Cancel</button></div>
+</form></dialog>
+
 <dialog id="h-box" aria-labelledby="hi-h">
 <h2 id="hi-h">Import past training</h2>
 <p class="sub">1. Copy the request and paste it into the Claude chat that has your plan.</p>
@@ -364,6 +415,7 @@
 <script src="coach-plan.js"></script>
 <script src="readiness.js"></script>
 <script src="history.js"></script>
+<script src="food.js"></script>
 <script src="agreement.js"></script>
 <script src="health.js"></script>
 <script src="coach-cal.js"></script>

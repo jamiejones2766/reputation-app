@@ -142,12 +142,22 @@ Test-That "can't see old versions of plans" ($r.Ok -and (Get-Rows $r).Count -eq 
 $clip = @{ target_athlete = $a.Id; target_plan = $a.Plan; target_sid = $sid; target_clip = 'x' } | ConvertTo-Json
 $r = Invoke-Api POST '/rest/v1/rpc/mark_clip_removed' $a.Token $clip
 Test-That "can't use the coach's video remover" ($r.Status -eq 403) $r.Status
+foreach ($t in 'food_settings', 'food_entries', 'food_days', 'food_saved') {
+  $r = Invoke-Api GET "/rest/v1/$($t)?select=athlete_id&athlete_id=neq.$($a.Id)" $a.Token
+  Test-That "can't see anyone else's $t" ($r.Ok -and (Get-Rows $r).Count -eq 0) $r.Text
+}
+$food = @{ athlete_id = $b.Id; day = '2027-01-08'; name = 'Security test'; amount = 1; unit = ''; kcal = 1; protein = 0; carbs = 0; fat = 0; base = @{ amount = 1 } } | ConvertTo-Json
+$r = Invoke-Api POST '/rest/v1/food_entries' $a.Token $food
+Test-That "can't add food for B" (-not $r.Ok) $r.Status
+$foodOn = @{ target = $a.Id; turn_on = $true; new_kcal = $null; new_protein = $null; new_carbs = $null; new_fat = $null } | ConvertTo-Json
+$r = Invoke-Api POST '/rest/v1/rpc/set_food' $a.Token $foodOn
+Test-That "can't switch on Food" ($r.Status -eq 403) $r.Status
 $null = Invoke-Api DELETE '/storage/v1/object/form-videos' $a.Token (@{ prefixes = @($b.File, $a.File) } | ConvertTo-Json)
 $r = Invoke-Api POST "/storage/v1/object/sign/form-videos/$($b.File)" $b.Token '{"expiresIn":60}'
 Test-That "can't delete B's file" $r.Ok $r.Status
 
 Write-Host "`nSomeone who isn't logged in gets nothing"
-foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts', 'plan_history', 'readiness', 'history', 'agreements') {
+foreach ($t in 'profiles', 'plans', 'logs', 'own_workouts', 'plan_history', 'readiness', 'history', 'agreements', 'food_settings', 'food_entries', 'food_days', 'food_saved') {
   $r = Invoke-Api GET "/rest/v1/$t" $null
   Test-That "$t refused" (-not $r.Ok) "$($r.Status) $($r.Text)"
 }
@@ -157,6 +167,8 @@ $r = Invoke-Api POST '/rest/v1/rpc/set_garmin_consent' $null '{"agree":true}'
 Test-That 'Garmin answer refused' (-not $r.Ok) $r.Status
 $r = Invoke-Api POST '/rest/v1/rpc/change_plan' $null $change
 Test-That 'plan changer refused' (-not $r.Ok) $r.Status
+$r = Invoke-Api POST '/rest/v1/rpc/food_call' $null '{}'
+Test-That 'food lookups refused' (-not $r.Ok) $r.Status
 foreach ($kind in 'public', 'authenticated') {
   $r = Invoke-Api GET "/storage/v1/object/$kind/form-videos/$($b.File)" $null
   Test-That "file refused ($kind address)" (-not $r.Ok) $r.Status

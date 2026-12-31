@@ -739,8 +739,8 @@ function drawLifts(){
 /* ==================== TABS, TAPS AND RELOADS ==================== */
 
 function tab(name){
-  [["plan","t-plan","v-plan"],["cal","t-cal","v-cal"],["ready","t-ready","v-ready"],["prog","t-prog","v-prog"]].forEach(([n,t,v])=>{$(t).setAttribute("aria-selected",n===name);$(v).style.display=n===name?"block":"none"});
-  if(name==="prog"){progress();loadHistory()}if(name==="ready"){$("garmin-msg").textContent="";garmin();loadReadiness()}snap();
+  [["plan","t-plan","v-plan"],["cal","t-cal","v-cal"],["ready","t-ready","v-ready"],["prog","t-prog","v-prog"],["food","t-food","v-food"]].forEach(([n,t,v])=>{$(t).setAttribute("aria-selected",n===name);$(v).style.display=n===name?"block":"none"});
+  if(name==="prog"){progress();loadHistory()}if(name==="ready"){$("garmin-msg").textContent="";garmin();loadReadiness()}if(name==="food")loadFood();snap();
 }
 // Survives a refresh: the week and tab for this visit, and anything typed but not saved until it's saved
 const draftKey=()=>"rep-drafts:"+athlete.id+":"+plan.id;
@@ -786,7 +786,7 @@ document.addEventListener("click",e=>{
     paintSwap(id,open);if(open)i.focus();else if(was)i.dispatchEvent(new Event("input",{bubbles:true}));return}
   const sv=hit("data-save");if(sv){save(sv.dataset.save);return}
   const tm=hit("data-timer");if(tm){timer(tm);return}
-  const tb=e.target.closest("nav button");if(tb){tab({"t-plan":"plan","t-cal":"cal","t-ready":"ready","t-prog":"prog"}[tb.id]);scrollTo(0,0)}
+  const tb=e.target.closest("nav button");if(tb){tab({"t-plan":"plan","t-cal":"cal","t-ready":"ready","t-prog":"prog","t-food":"food"}[tb.id]);scrollTo(0,0)}
 });
 document.addEventListener("input",e=>{
   if(e.target.dataset.set||e.target.dataset.reps){   // a set box: update the joined value, which then counts as typed
@@ -844,7 +844,7 @@ async function loadLogs(){
     const week=cur,open=[...document.querySelectorAll("#days details[open]")].map(e=>e.id);
     plans=all;usePlan(p);cur=week;renderWeek();open.forEach(id=>{const e=$(id);if(e)e.open=true});
   }else refresh();
-  if($("v-prog").style.display==="block")progress();if($("v-ready").style.display==="block")loadReadiness();
+  if($("v-prog").style.display==="block")progress();if($("v-ready").style.display==="block")loadReadiness();if($("v-food").style.display==="block")loadFood();
 }
 
 async function openAthlete(p){
@@ -860,6 +860,7 @@ async function openAthlete(p){
     if(coach){show("coach");$("coachlist-msg").textContent=p.name+" doesn't have a plan yet.";return}
     loadingText("Your plan isn't here yet. JJ is still putting it together.",true);$("loadlogout").hidden=false;return;
   }
+  await openFood(p);
   const seen=stored(sessionStorage,"rep-view");
   await openPlan(plans.find(x=>x.id===seen.plan)||currentPlan(),seen);
 }
@@ -873,7 +874,7 @@ async function openPlan(p,seen={}){
   $("blocks").replaceChildren(...plans.map(x=>{const o=el("option","",x.block);o.value=x.id;o.selected=x.id===p.id;return o}));
   await loadLogs0();
   show("app");
-  tab(seen.plan===p.id&&{"t-prog":"prog","t-ready":"ready","t-cal":"cal"}[seen.tab]||"plan");
+  tab(seen.plan===p.id&&{"t-prog":"prog","t-ready":"ready","t-cal":"cal","t-food":foodOn()?"food":""}[seen.tab]||"plan");
 }
 // First load: draw the week, then put her logs on it
 async function loadLogs0(){[logs,own]=await Promise.all([Data.logs(athlete.id,plan.id),Data.ownWorkouts(athlete.id)]);checkedAt=Date.now();renderWeek()}
@@ -977,4 +978,4 @@ $("delgo").addEventListener("click",async()=>{
 // On an iPhone the home-screen app keeps its own login, so it's best to add it before logging in
 $("installtip").hidden=!(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone);
 if(Data.ready)Data.onLoggedOut(()=>{if($("screen-login").hidden){me=athlete=plan=null;show("login")}});
-boot();
+document.addEventListener("DOMContentLoaded",boot);   // once every file has loaded

@@ -294,3 +294,8 @@ h3+.dayrows{margin-top:0}
   .calsplit{grid-template-columns:minmax(0,1fr) clamp(260px,19vw,320px)}
   #cal-daybox{order:0;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;margin-top:27px}
 }
+
+/* Food: days that may have food missing */
+.fdpart{color:#6b6b65}
+#co-main #co-food tbody th{width:14%}
+#co-food :is(th,td){padding-right:14px;white-space:nowrap}

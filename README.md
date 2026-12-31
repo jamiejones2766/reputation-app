@@ -15,6 +15,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `readiness.js` | The Readiness tab and its import, for athletes who are switched on |
 | `config.js` > `readinessFeeds` | One athlete's daily readiness files, made by Claude chat. They're public, so only link your own |
 | `history.js` | Past lifts and runs in the Progress tab, for the same athletes as Readiness |
+| `food.js` | The Food tab, and its switch and panel on the dashboard, for athletes who are switched on |
 | `agreement.js` | Coaching agreements: sending them, and agreeing to them |
 | `data.js` | Everything that talks to Supabase |
 | `config.js` | The Supabase address and publishable key |
@@ -28,6 +29,8 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 | `supabase/history.sql` | The table for past lifts and runs. Run once, after `readiness.sql` |
 | `supabase/health-checks.sql` | The table for health checks. Run once, after `schema.sql` |
 | `supabase/agreements.sql` | The table for coaching agreements. Run once, after `schema.sql` |
+| `supabase/food.sql` | The tables for the Food tab. Run once, after `schema.sql` |
+| `supabase/functions/food-read` | Works out the calories and macros in new foods, using Claude |
 | `supabase/login-email.html` | Wording of the login code email |
 | `tests/security-test.ps1` | Proves athletes can't see each other's data |
 
@@ -35,7 +38,7 @@ Live at https://app.reputationcoaching.co.uk. Plain HTML, CSS and JavaScript on 
 
 ### 1. Supabase project
 1. Create a project at supabase.com. Region: **West Europe (London)**. Save the database password in your password manager.
-2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql`, `supabase/remove-videos.sql`, `supabase/garmin-consent.sql`, `supabase/change-plan.sql`, `supabase/readiness.sql`, `supabase/history.sql`, `supabase/agreements.sql` and `supabase/health-checks.sql`.
+2. **SQL Editor > New query**: paste all of `supabase/schema.sql` and press Run. Then do the same with `supabase/own-workouts.sql`, `supabase/remove-videos.sql`, `supabase/garmin-consent.sql`, `supabase/change-plan.sql`, `supabase/readiness.sql`, `supabase/history.sql`, `supabase/agreements.sql`, `supabase/health-checks.sql` and `supabase/food.sql`.
 3. **Authentication > Sign In / Providers**: turn **off** "Allow new users to sign up". Under Email, set the code length to **6**.
 4. **Settings > API Keys**: copy the project address and the **publishable** key into `config.js`.
 
@@ -93,6 +96,20 @@ The page never talks to Google itself. It asks `supabase/functions/coach-calenda
 2. In Google Calendar, share the calendar with the service account's email, with "Make changes to events".
 3. In Supabase > Edge Functions, make a function called `coach-calendar` and paste in `index.ts`. Add two secrets: `GOOGLE_SERVICE_ACCOUNT` (the whole key file) and `COACH_CALENDAR_ID` (from the calendar's settings). Never put either in this repo.
 
+## Food log
+
+Off for everyone until you switch it on: Dashboard > open the athlete > **Food**. You can set targets for a normal day there, and rest, hard and carb load days are worked out from them. The athlete then sees a Food tab and has to agree before anything is stored. Switching it off hides the tab and keeps what they've logged. If the athlete stops it themselves, everything they've logged is deleted.
+
+Only days they've finished count towards averages. The type of day comes from what they've logged, then their plan: any session with effort 7 or more, or an added workout of 60 minutes or more, makes it a hard day. Until it's logged, words like "threshold" or "intervals" in the plan do the same. They can change it with a tap.
+
+To set it up:
+
+1. Run `supabase/food.sql` in the SQL Editor.
+2. In the Claude Console, make an API key just for this, and set a monthly spend limit.
+3. In Supabase > Edge Functions, make a function called `food-read` and paste in `index.ts`. Add the secret `ANTHROPIC_API_KEY`. Never put the key in this repo.
+
+Foods they've logged before don't use Claude. Each athlete can look up 80 new foods a day, to stop a fault running up a bill.
+
 ## Hiding an athlete
 Dashboard > open the athlete > **Hide**. They leave the list, "This week" and "To look at", and their new logs won't show there. It's only remembered on that computer, and nothing changes in their app. **Hidden**, under the list, brings them back.
 
@@ -100,7 +117,7 @@ Dashboard > open the athlete > **Hide**. They leave the list, "This week" and "T
 Dashboard > open the athlete > **See what they see** > scroll to the bottom > type their name > **Delete everything**. This removes their login, plan, logs and videos for good. Copies you've saved to your computer aren't touched, so delete those yourself, including every backup file with them in. Then download a fresh backup.
 
 ## Backups
-The free Supabase plan makes no backups. Once a week: Dashboard > **Download a backup**. The file holds everyone's profiles, plans, logs and added workouts. It holds health information, so keep it somewhere private and never put it in this repo. It doesn't include form videos or login emails.
+The free Supabase plan makes no backups. Once a week: Dashboard > **Download a backup**. The file holds everyone's profiles, plans, logs, added workouts and food logs. It holds health information, so keep it somewhere private and never put it in this repo. It doesn't include form videos or login emails.
 
 To restore: the four lists in the file (`profiles`, `plans`, `logs`, `own_workouts`) are the rows of the four tables. Put them back in that order in the SQL Editor. An athlete whose login was deleted needs a new login first, and their old `id` swapped for the new one throughout.
 

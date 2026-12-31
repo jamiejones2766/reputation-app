@@ -171,6 +171,43 @@ const Data = (() => {
     }
   }
 
+  /* ---------- Food ---------- */
+
+  // Before supabase/food.sql has been run there's no table, which just means Food is off for everyone
+  const noTable = e => /food_/.test(e.message) && /schema cache|does not exist/i.test(e.message);
+  const SET_COLS = "athlete_id,is_on,agreed_at,kcal,protein,carbs,fat";
+  const toFoodSet = r => r && ({ athlete_id: r.athlete_id, on: r.is_on, agreed: r.agreed_at, kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat });
+  const foodSettings = async athleteId => toFoodSet(check(await client.from("food_settings").select(SET_COLS).eq("athlete_id", athleteId).abortSignal(limit()).maybeSingle()));
+  const allFoodSettings = async () => check(await client.from("food_settings").select(SET_COLS).abortSignal(limit())).map(toFoodSet);
+  const setFood = async (target, on, t) => check(await client.rpc("set_food", { target, turn_on: on, new_kcal: t.kcal, new_protein: t.protein, new_carbs: t.carbs, new_fat: t.fat }).abortSignal(limit()));
+  const foodConsent = async agree => check(await client.rpc("set_food_consent", { agree }).abortSignal(limit()));
+
+  // Supabase sends at most 1,000 rows at a time, so keep asking until there are none left
+  async function pages(ask) {
+    const rows = [];
+    for (let page; (page = check(await ask().range(rows.length, rows.length + 999).abortSignal(limit()))).length;) { rows.push(...page); if (page.length < 1000) break; }
+    return rows;
+  }
+  const FOOD_COLS = "id,day,at,name,amount,unit,kcal,protein,carbs,fat,base,confidence,note,check_note,phrase";
+  const foodRow = Object.fromEntries.bind(Object);
+  const foodEntries = async (athleteId, from) => (await pages(() => client.from("food_entries").select(FOOD_COLS).eq("athlete_id", athleteId).gte("day", from).order("created_at").order("id"))).map(e => ({ ...e, amount: +e.amount }));
+  const saveFood = async (athleteId, list) => check(await client.from("food_entries").upsert(list.map(e => ({ athlete_id: athleteId, ...foodRow(FOOD_COLS.split(",").map(k => [k, e[k]])) })), { onConflict: "id" }).abortSignal(limit()));
+  const deleteFood = async ids => check(await client.from("food_entries").delete().in("id", ids).abortSignal(limit()));
+  const foodDays = async (athleteId, from) => check(await client.from("food_days").select("day,kind,done").eq("athlete_id", athleteId).gte("day", from).abortSignal(limit()));
+  const saveFoodDay = async (athleteId, days) => check(await client.from("food_days").upsert([].concat(days).map(d => ({ athlete_id: athleteId, day: d.day, kind: d.kind, done: d.done })), { onConflict: "athlete_id,day" }).abortSignal(limit()));
+  const foodSaved = athleteId => pages(() => client.from("food_saved").select("phrase,items").eq("athlete_id", athleteId).order("id", { ascending: false }));
+  const rememberFood = async (athleteId, rows) => check(await client.from("food_saved").upsert([].concat(rows).map(s => ({ athlete_id: athleteId, phrase: s.phrase, items: s.items })), { onConflict: "athlete_id,phrase" }).abortSignal(limit()));
+  const forgetFood = async (athleteId, phrase) => check(await client.from("food_saved").delete().eq("athlete_id", athleteId).eq("phrase", phrase).abortSignal(limit()));
+
+  // Asks the private function in supabase/functions/food-read. Reading a label can take a while
+  async function readFood(ask) {
+    const { data, error } = await client.functions.invoke("food-read", { body: ask, signal: AbortSignal.timeout(75000) });
+    if (!error) return data.items;
+    const r = error.context, sent = r && typeof r.json === "function";
+    const code = sent ? (await r.json().catch(() => ({}))).error : null;
+    throw Object.assign(new Error("Food"), { code: sent && r.status === 404 && !code ? "setup" : code, kind: sent ? "other" : "offline" });
+  }
+
   /* ---------- Coach only: delete an athlete and everything they've stored ---------- */
 
   async function deleteAthlete(id) {
@@ -202,14 +239,18 @@ const Data = (() => {
   // Every row the coach can read, exactly as stored. Supabase sends at most 1,000 rows at a time,
   // so keep asking until there are none left. Videos and login emails aren't included.
   async function backup() {
+    // A food table that isn't there yet has nothing to back up. Any other problem still stops the backup
+    const food = table => all(table).catch(e => { if (noTable(e)) return []; throw e; });
     const all = async table => {
       const rows = [];
       for (let page; (page = check(await client.from(table).select("*").order("id").range(rows.length, rows.length + 999).abortSignal(limit()))).length;) rows.push(...page);
       return rows;
     };
     const [profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks] = await Promise.all(["profiles", "plans", "logs", "own_workouts", "readiness", "history", "agreements", "health_checks"].map(all));
-    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks };
+    const [food_settings, food_entries, food_days, food_saved] = await Promise.all(["food_settings", "food_entries", "food_days", "food_saved"].map(food));
+    return { app: "REPutation training", made_at: new Date().toISOString(), profiles, plans, logs, own_workouts, readiness, history, agreements, health_checks, food_settings, food_entries, food_days, food_saved };
   }
 
-  return { ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, healthChecks, sendHealthCheck, askHealthCheck, withdrawHealthCheck, seenHealthCheck, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
+  return { foodSettings, allFoodSettings, setFood, foodConsent, foodEntries, saveFood, deleteFood, foodDays, saveFoodDay, foodSaved, rememberFood, forgetFood, readFood,
+    ready: !!client, MAX_MB, userId, sendCode, verifyCode, logOut, onLoggedOut, profile, giveConsent, setGarmin, plans, athletes, logs, saveLog, ownWorkouts, saveOwn, deleteOwn, readiness, saveReadiness, history, saveHistory, deleteHistory, agreements, agree, sendAgreement, withdrawAgreement, healthChecks, sendHealthCheck, askHealthCheck, withdrawHealthCheck, seenHealthCheck, upload, clipUrl, saveLink, removeClip, deleteAthlete, calendar, backup, changePlan, lastPlan };
 })();
