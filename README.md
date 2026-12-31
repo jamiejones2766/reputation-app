@@ -108,6 +108,10 @@ To set it up:
 2. In the Claude Console, make an API key just for this, and set a monthly spend limit.
 3. In Supabase > Edge Functions, make a function called `food-read` and paste in `index.ts`. Add the secret `ANTHROPIC_API_KEY`. Never put the key in this repo.
 
+Plain food is estimated. If someone names a brand or restaurant that isn't saved, it searches the web first and shows the page the figures came from. Photos can be of a label, a pack or a plate, and plates are always marked as a rough guess.
+
+Web searches cost extra on top of Claude (up to 3 for each lookup), and have to be allowed in the Claude Console. If they aren't, it estimates instead.
+
 Foods they've logged before don't use Claude. Each athlete can look up 80 new foods a day, to stop a fault running up a bill.
 
 ## Hiding an athlete

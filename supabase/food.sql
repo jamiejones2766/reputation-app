@@ -33,6 +33,8 @@ create table public.food_entries (
   note        text not null default '' check (char_length(note) <= 500),
   check_note  text not null default '' check (char_length(check_note) <= 300),  -- why the numbers look odd, until they're checked
   phrase      text not null default '' check (char_length(phrase) <= 300),      -- what was typed
+  source      text not null default '' check (source in ('', 'label', 'stated', 'saved', 'web', 'photo', 'estimate')),  -- where the numbers came from
+  source_url  text not null default '' check (source_url = '' or (source_url like 'https://%' and char_length(source_url) <= 500)),
   created_at  timestamptz not null default now()
 );
 create index food_entries_day on public.food_entries (athlete_id, day);
@@ -87,8 +89,8 @@ create policy "read own food settings, coach reads all" on public.food_settings 
 
 -- Athletes reach only their own food, and only while it's on. The coach can read it but not change it
 grant select, delete on public.food_entries, public.food_days, public.food_saved to authenticated;
-grant insert (id, athlete_id, day, at, name, amount, unit, kcal, protein, carbs, fat, base, confidence, note, check_note, phrase),
-      update (id, athlete_id, day, at, name, amount, unit, kcal, protein, carbs, fat, base, confidence, note, check_note, phrase)
+grant insert (id, athlete_id, day, at, name, amount, unit, kcal, protein, carbs, fat, base, confidence, note, check_note, phrase, source, source_url),
+      update (id, athlete_id, day, at, name, amount, unit, kcal, protein, carbs, fat, base, confidence, note, check_note, phrase, source, source_url)
   on public.food_entries to authenticated;
 grant insert (athlete_id, day, kind, done), update (athlete_id, day, kind, done) on public.food_days to authenticated;
 grant insert (athlete_id, phrase, items), update (athlete_id, phrase, items) on public.food_saved to authenticated;

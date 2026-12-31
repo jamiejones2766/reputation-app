@@ -188,7 +188,7 @@ const Data = (() => {
     for (let page; (page = check(await ask().range(rows.length, rows.length + 999).abortSignal(limit()))).length;) { rows.push(...page); if (page.length < 1000) break; }
     return rows;
   }
-  const FOOD_COLS = "id,day,at,name,amount,unit,kcal,protein,carbs,fat,base,confidence,note,check_note,phrase";
+  const FOOD_COLS = "id,day,at,name,amount,unit,kcal,protein,carbs,fat,base,confidence,note,check_note,phrase,source,source_url";
   const foodRow = Object.fromEntries.bind(Object);
   const foodEntries = async (athleteId, from) => (await pages(() => client.from("food_entries").select(FOOD_COLS).eq("athlete_id", athleteId).gte("day", from).order("created_at").order("id"))).map(e => ({ ...e, amount: +e.amount }));
   const saveFood = async (athleteId, list) => check(await client.from("food_entries").upsert(list.map(e => ({ athlete_id: athleteId, ...foodRow(FOOD_COLS.split(",").map(k => [k, e[k]])) })), { onConflict: "id" }).abortSignal(limit()));
@@ -199,9 +199,9 @@ const Data = (() => {
   const rememberFood = async (athleteId, rows) => check(await client.from("food_saved").upsert([].concat(rows).map(s => ({ athlete_id: athleteId, phrase: s.phrase, items: s.items })), { onConflict: "athlete_id,phrase" }).abortSignal(limit()));
   const forgetFood = async (athleteId, phrase) => check(await client.from("food_saved").delete().eq("athlete_id", athleteId).eq("phrase", phrase).abortSignal(limit()));
 
-  // Asks the private function in supabase/functions/food-read. Reading a label can take a while
+  // Asks the private function in supabase/functions/food-read. Looking something up on the web can take a minute or more
   async function readFood(ask) {
-    const { data, error } = await client.functions.invoke("food-read", { body: ask, signal: AbortSignal.timeout(75000) });
+    const { data, error } = await client.functions.invoke("food-read", { body: ask, signal: AbortSignal.timeout(120000) });
     if (!error) return data.items;
     const r = error.context, sent = r && typeof r.json === "function";
     const code = sent ? (await r.json().catch(() => ({}))).error : null;

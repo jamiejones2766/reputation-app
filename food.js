@@ -10,7 +10,7 @@ const HARD_EFFORT=7,HARD_MINS=60;         // a day with a session at or over eit
 const HARD_WORDS=/threshold|interval|tempo|time trial|\brace\b|race sim|\bsim\b|\bmax\b/i;
 let food=null;                            // {on, agreed, targets} for the athlete on screen, or null
 let fd={of:null};                         // {of, from, entries, days, saved}: what's loaded, and who it belongs to
-let fdDay=null,fdToday=null,fdOpen=null,fdBusy=false,fdLast=[],fdFind="",fdAsk=0;
+let fdSavedOpen=null,fdDay=null,fdToday=null,fdOpen=null,fdBusy=false,fdLast=[],fdFind="",fdAsk=0;
 const fdTimers={};
 
 /* ---------- Sums ---------- */
@@ -28,7 +28,10 @@ function scaleFood(e,amount){
   e.amount=Math.min(20000,Math.max(e.unit?1:.5,Math.round(amount*10)/10));
   MACROS.forEach(k=>e[k]=Math.round(e.base[k]*e.amount/e.base.amount));
 }
-const foodItem=e=>({name:e.name,amount:+e.amount,unit:e.unit,kcal:e.kcal,protein:e.protein,carbs:e.carbs,fat:e.fat,confidence:e.confidence,note:e.note||""});
+const foodItem=e=>({name:e.name,amount:+e.amount,unit:e.unit,kcal:e.kcal,protein:e.protein,carbs:e.carbs,fat:e.fat,confidence:e.confidence,note:e.note||"",source:e.source||"",source_url:e.source_url||""});
+// Where the numbers came from, in a few words
+const siteOf=u=>{try{const x=new URL(u);return x.protocol==="https:"?x.hostname.replace(/^www\./,""):""}catch(e){return ""}};
+const sourceText=e=>({label:"from the label",stated:"your numbers",web:siteOf(e.source_url)?"from "+siteOf(e.source_url):"",photo:"rough guess from a photo",estimate:e.confidence==="low"?"rough guess":"estimate"}[e.source]??(e.confidence==="low"?"rough guess":""));
 const sameFood=(a,b)=>sameName(a.name,b.name)&&a.unit===b.unit;
 // Different from the last time by more than a quarter, for the same amount
 function oddFood(x,list){
@@ -62,7 +65,7 @@ const foodOn=()=>!!(food&&food.on);
 async function openFood(who){
   let got=null;try{got=await Data.foodSettings(who.id)}catch(e){}
   if(athlete!==who)return;
-  food=got;fd={of:null};fdDay=null;fdOpen=null;fdLast=[];fdFind="";
+  food=got;fd={of:null};fdDay=null;fdOpen=fdSavedOpen=null;fdLast=[];fdFind="";
   $("t-food").hidden=!foodOn();document.querySelector("nav").classList.toggle("five",foodOn());
 }
 async function loadFood(){
@@ -75,7 +78,7 @@ async function loadFood(){
   try{
     const [entries,days,saved]=await Promise.all([Data.foodEntries(who.id,from),Data.foodDays(who.id,from),Data.foodSaved(who.id)]);
     if(left())return;
-    const typing=document.activeElement&&document.activeElement.closest("#fd-list input");
+    const typing=document.activeElement&&document.activeElement.closest("#fd-list input,#fd-found input");
     if(fd.of===who.id&&(fdBusy||typing||Object.keys(fdTimers).length))return;                  // don't undo something being saved or typed
     if(fd.of!==who.id){$("fd-text").value=canLog()?(stored(localStorage,foodDraftKey()).t||""):""}
     fd={of:who.id,from,entries,days,saved};$("fd-msg").textContent="";drawFood();
@@ -108,16 +111,17 @@ function drawFood(){
   const done=rec?rec.done:null;$("fd-done").hidden=!mine||!list.length;$("fd-done").textContent=done?"Day finished. Tap to reopen it":"Finish day";$("fd-done").classList.toggle("on",!!done);
   $("fd-done-say").hidden=!mine||!list.length;$("fd-done-say").textContent=done?"This day counts towards your averages.":"Tap this when you've logged everything. Only finished days count towards your averages.";
   if(mine)drawQuick(list);drawFoodWeek();
-  $("fd-saved").hidden=$("fd-stop").hidden=!mine;if(mine)drawSaved();
+  $("fd-saved").hidden=$("fd-stop").hidden=!mine;if(mine&&!(fdSavedOpen&&$("fd-found").querySelector(".fdsaveedit")))drawSaved();if(mine)showFresh();
   $("fd-old").hidden=!mine||fd.saved.length>0||fd.entries.length>0;
 }
 function foodRow(e){
   const open=fdOpen===e.id,mine=canLog(),box=el("div","fdrow"+(e.check_note?" odd":""));
   const top=button("fdtop",null,()=>{fdOpen=open?null:e.id;drawFood()});top.setAttribute("aria-expanded",open);
-  add(top,add(el("span"),el("b","",e.name),el("small","",[amountText(e),e.at,e.confidence==="low"?"rough guess":""].filter(Boolean).join(" · "))),el("span","fdk",e.kcal));box.append(top);
+  add(top,add(el("span"),el("b","",e.name),el("small","",[amountText(e),e.at,sourceText(e)].filter(Boolean).join(" · "))),el("span","fdk",e.kcal));box.append(top);
   if(e.check_note)add(box,add(el("p","fdcheck"),el("b","","Check this one. "),e.check_note),mine?add(el("div","fdbtns"),button("btn2","It's right",()=>foodIsRight(e)),open?null:button("btn2","Change it",()=>{fdOpen=e.id;drawFood()})):null);
   if(!open)return box;
   const say=el("p","fdm",`${e.protein}g protein · ${e.carbs}g carbs · ${e.fat}g fat`),inside=add(el("div","fdin"),say,e.note?el("p","sub",e.note):null);box.append(inside);
+  if(e.source==="web"&&siteOf(e.source_url)){const a=el("a","sub","See where these numbers came from");a.href=e.source_url;a.target="_blank";a.rel="noopener noreferrer";inside.append(a)}
   if(!mine)return box;
   const step=e.unit==="g"?10:e.unit==="ml"?25:1,amt=el("input");amt.inputMode="decimal";amt.value=e.amount;amt.setAttribute("aria-label","Amount"+(e.unit?" in "+e.unit:""));
   const to=v=>{if(!(v>0)){amt.value=e.amount;return}scaleFood(e,v);keepEntry(e);drawFood()};
@@ -131,7 +135,7 @@ function foodRow(e){
     button("btn2","Save the numbers",()=>{
       const v=Object.fromEntries(MACROS.map(k=>[k,Math.round(parseFloat(boxes[k].value))])),name=boxes.name.value.trim().slice(0,160);
       if(!name||MACROS.some(k=>!(v[k]>=0&&v[k]<=(k==="kcal"?20000:5000)))){foodSay("Fill in every box with a number.",true);return}
-      const old=e.name;Object.assign(e,v,{name,confidence:"high",check_note:"",base:{amount:+e.amount,...v}});keepEntry(e);rememberFood(e,old);foodSay("Saved. It'll use these numbers next time.");drawFood()}));
+      const old=e.name;Object.assign(e,v,{name,confidence:"high",source:"stated",source_url:"",note:"",check_note:"",base:{amount:+e.amount,...v}});keepEntry(e);rememberFood(e,old);foodSay("Saved. It'll use these numbers next time.");drawFood()}));
   return add(box,add(inside,form,button("btn2 fdbin","Remove",()=>dropEntry(e))));
 }
 // One-tap foods: what they log most, with the amount from last time
@@ -151,18 +155,33 @@ function drawSaved(){
   const f=fdFind.trim().toLowerCase(),hits=fd.saved.filter(s=>!f||s.phrase.includes(f)||s.items.some(i=>i.name.toLowerCase().includes(f)));
   $("fd-saved-n").textContent="Saved foods ("+fd.saved.length+")";
   $("fd-found").replaceChildren(...hits.slice(0,30).map(s=>{
+    if(fdSavedOpen===s.phrase)return savedForm(s);
     const row=el("div","fdsave"),log=button("",null,()=>logPhrase(s.phrase,s.items));log.setAttribute("aria-label","Log "+s.phrase);
     add(log,el("b","",s.phrase),el("small","",s.items.map(i=>i.name+" "+amountText(i)).join(", ")+" · "+sumFood(s.items).kcal+" kcal"));
     const bin=button("link","Forget",async()=>{if(!bin.dataset.sure){bin.dataset.sure=1;bin.textContent="Tap again";return}
       try{await Data.forgetFood(athlete.id,s.phrase);fd.saved=fd.saved.filter(x=>x!==s);drawFood()}catch(e){foodSay(foodProblem(e),true)}});
-    return add(row,log,bin)}),hits.length>30?el("p","sub","Showing 30 of "+hits.length+". Search to find the rest."):!hits.length?el("p","sub",fd.saved.length?"Nothing matches that.":"Foods you log are remembered here."):"");
+    return add(row,log,button("link","Edit",()=>{fdSavedOpen=s.phrase;drawSaved()}),bin)}),hits.length>30?el("p","sub","Showing 30 of "+hits.length+". Search to find the rest."):!hits.length?el("p","sub",fd.saved.length?"Nothing matches that.":"Foods you log are remembered here."):"");
+}
+
+// Changing a saved food. Days already logged stay as they are
+function savedForm(s){
+  const box=el("div","fdsaveedit"),rows=s.items.map(i=>{
+    const f={},field=(k,name,v)=>{const l=el("label","",name),x=el("input");x.value=v;if(k!=="name")x.inputMode="decimal";f[k]=x;l.append(x);return l};
+    add(box,field("name","Food",i.name),add(el("div","fdfour"),field("amount","Amount"+(i.unit?" ("+i.unit+")":""),i.amount),field("kcal","Calories",i.kcal),field("protein","Protein",i.protein),field("carbs","Carbs",i.carbs),field("fat","Fat",i.fat)));
+    return {i,f}});
+  box.prepend(el("b","",s.phrase));
+  return add(box,add(el("div","fdbtns"),button("btn2","Save",async()=>{
+    const items=rows.map(({i,f})=>{const n=k=>parseFloat(f[k].value.replace(",","."));return {...i,name:f.name.value.trim().slice(0,160),amount:Math.round(n("amount")*10)/10,...Object.fromEntries(MACROS.map(k=>[k,Math.round(n(k))])),confidence:"high",source:"stated",source_url:"",note:""}});
+    if(items.some(i=>!i.name||!(i.amount>0&&i.amount<=20000)||MACROS.some(k=>!(i[k]>=0&&i[k]<=(k==="kcal"?20000:5000))))){foodSay("Fill in every box with a number.",true);return}
+    try{await Data.rememberFood(athlete.id,{phrase:s.phrase,items});s.items=items;fdSavedOpen=null;foodSay("Saved food changed. Days you've already logged stay the same.");drawSaved()}catch(e){foodSay(foodProblem(e),true)}
+  }),button("btn2","Cancel",()=>{fdSavedOpen=null;drawSaved()})));
 }
 
 /* ---------- The last 7 days ---------- */
 
 // Averages use finished days only, so an unfinished day never looks like eating less
-function foodWeek(entries,days,set){
-  const rows=Array.from({length:7},(_,i)=>{const day=addDays(isoDay(today),i-6),list=entries.filter(e=>e.day===day),rec=days.find(d=>d.day===day),{kind}=kindOf(day,rec);
+function foodWeek(entries,days,set,count=7){
+  const rows=Array.from({length:count},(_,i)=>{const day=addDays(isoDay(today),i+1-count),list=entries.filter(e=>e.day===day),rec=days.find(d=>d.day===day),{kind}=kindOf(day,rec);
     return {day,kind,n:list.length,done:rec?rec.done:null,sum:sumFood(list),goal:dayTargets(set,kind)}});
   const full=rows.filter(r=>r.done&&r.n),mean=(list,f)=>list.length?Math.round(list.reduce((n,r)=>n+f(r),0)/list.length):null;
   const gap=list=>list.length&&set.kcal!=null?mean(list,r=>r.sum.kcal-r.goal.kcal):null;
@@ -181,10 +200,29 @@ function drawFoodWeek(){
   $("fd-hard").hidden=w.hardGap==null;if(w.hardGap!=null)$("fd-hard").textContent="Hard days: "+gapText(w.hardGap)+", from "+finished(w.hard.length)+".";
 }
 
+// The last week or two as plain text, to paste into Claude or a message
+function weekText(count){
+  const w=foodWeek(fd.entries,fd.days,food,count),nums=t=>t.kcal+" kcal, "+t.protein+"g protein, "+t.carbs+"g carbs, "+t.fat+"g fat",goal=g=>MACROS.filter(k=>g[k]!=null).map(k=>g[k]+(k==="kcal"?" kcal":"g "+k)).join(", ");
+  const out=["Food log, last "+count+" days, to "+dayName(today),""];
+  w.rows.forEach(r=>{
+    const head=dayName(parseDay(r.day))+": ";
+    if(!r.n){out.push(head+"nothing logged","");return}
+    out.push(head+DAY_KINDS[r.kind].name.toLowerCase()+" day, "+(r.done?"finished":"not finished, so food may be missing"),"  Total: "+nums(r.sum)+(goal(r.goal)?" (target "+goal(r.goal)+")":""));
+    fd.entries.filter(e=>e.day===r.day).forEach(e=>out.push("  "+(e.at?e.at+" ":"")+e.name+", "+amountText(e)+": "+nums(e)+(sourceText(e)?" ["+sourceText(e)+"]":"")+(e.check_note?" (not checked yet)":"")));
+    out.push("")});
+  out.push(w.avg?"Average from "+finished(w.full.length)+": "+nums(w.avg)+(w.gap==null?"":". "+gapText(w.gap)):"No finished days, so no average.","Nothing logged means it wasn't logged, not that nothing was eaten.");
+  return out.join("\n");
+}
+document.querySelectorAll("[data-fdcopy]").forEach(b=>b.addEventListener("click",async()=>{
+  const t=weekText(+b.dataset.fdcopy),m=$("fd-copy-msg"),box=$("fd-copy");
+  try{await navigator.clipboard.writeText(t);box.hidden=true;m.textContent="Copied. Paste it wherever you need it."}
+  catch(e){box.value=t;box.hidden=false;box.select();m.textContent="Copy the text below."}
+}));
+
 /* ---------- Saving ---------- */
 
 const foodProblem=e=>({offline:"No connection, so that didn't save. Try again when you're back online.",loggedout:"You've been logged out. Log in again to save.",denied:"You can't save here at the moment. Let JJ know."}[navigator.onLine===false?"offline":e&&e.kind]||"That didn't save. Try again in a minute.");
-const FOOD_ERR={limit:"You've reached today's limit for new foods. Foods you've logged before still work.",unreadable:"I couldn't work that out. Try naming the food and the amount.",setup:"New foods aren't set up yet. Let JJ know.",credit:"New foods aren't working at the moment. Let JJ know.",denied:"You can't log new foods at the moment. Let JJ know.",login:"You've been logged out. Log in again."};
+const FOOD_ERR={empty:"There's nothing checked on the day before to copy.",limit:"You've reached today's limit for new foods. Foods you've logged before still work.",unreadable:"I couldn't work that out. Try naming the food and the amount.",setup:"New foods aren't set up yet. Let JJ know.",credit:"New foods aren't working at the moment. Let JJ know.",denied:"You can't log new foods at the moment. Let JJ know.",login:"You've been logged out. Log in again."};
 async function setDay(day,change){
   const who=athlete.id,old=dayRec(day)||{day,kind:null,done:null},now={...old,...change};
   if(change.done&&!now.kind)now.kind=kindOf(day,old).kind;                                   // a finished day keeps its type, even if the plan changes later
@@ -205,7 +243,7 @@ async function dropEntry(e){
 // Adds foods to one day. The day is fixed at the start, so moving to another day while it saves can't change where they go
 async function putFoods(items,day,phrase){
   const who=fd.of,d=new Date(),at=day===isoDay(d)?String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"):null;
-  const rows=items.map(x=>{const i=foodItem(x);return {id:crypto.randomUUID(),day,at,...i,check_note:x.check||"",phrase:phrase||"",base:{amount:i.amount,kcal:i.kcal,protein:i.protein,carbs:i.carbs,fat:i.fat}}});
+  const rows=items.map(x=>{const i=foodItem(x);return {id:crypto.randomUUID(),day,at,...i,check_note:x.check||"",phrase:phrase??"",base:{amount:i.amount,kcal:i.kcal,protein:i.protein,carbs:i.carbs,fat:i.fat}}});
   await Data.saveFood(who,rows);
   if(fd.of!==who)return rows;
   fd.entries.push(...rows);fdLast=rows.map(r=>r.id);return rows;
@@ -230,33 +268,43 @@ function rememberFood(e,oldName){
 }
 function foodIsRight(e){e.check_note="";keepEntry(e);rememberFood(e,e.name);drawFood()}
 
+// "Same as yesterday" means a different thing each day, so it's never saved as a food
+const YESTERDAY=/^(the )?same (as yesterday|again|as the day before)$|^(the |my )?usual$/;
+const relative=p=>YESTERDAY.test(p)||/\byesterday\b|\bsame (as|again)\b|\bthe day before\b/.test(p);
+const dayBefore=day=>foodOf(addDays(day,-1)).filter(e=>!e.check_note);
 const phraseOf=t=>t.trim().toLowerCase().replace(/\s+/g," ").slice(0,300);
+const plainFood=({name,amount,unit,kcal,protein,carbs,fat})=>({name,amount,unit,kcal,protein,carbs,fat});
 // Up to 8 foods that share a word with what they typed, so "a banana" gets the same numbers as "banana"
 function knownFoods(text){
   const words=new Set(phraseOf(text).split(/[^a-z0-9%]+/).filter(w=>w.length>2)),seen=new Set(),out=[];
   for(const i of [...fd.entries].reverse().filter(e=>!e.check_note).concat(fd.saved.flatMap(s=>s.items))){
     const k=i.name.toLowerCase();if(seen.has(k)||!k.split(/[^a-z0-9%]+/).some(w=>words.has(w)))continue;
     seen.add(k);out.push(foodItem(i));if(out.length===8)break}
-  return out.map(({name,amount,unit,kcal,protein,carbs,fat})=>({name,amount,unit,kcal,protein,carbs,fat}));
+  return out.map(plainFood);
 }
-const withChecks=items=>items.map(x=>({...x,check:x.check||oddFood(x,[...fd.entries].reverse().concat(fd.saved.flatMap(s=>s.items)))}));
+const withChecks=(items,fresh)=>items.map(x=>({...x,check:x.check||(fresh?"":oddFood(x,[...fd.entries].reverse().concat(fd.saved.flatMap(s=>s.items))))}));
+const typedLines=()=>$("fd-text").value.split(/\n+/).map(t=>t.trim()).filter(Boolean);
+const savedFor=line=>{const p=phraseOf(line);return relative(p)?null:fd.saved.find(s=>s.phrase===p)};
+const showFresh=()=>{$("fd-fresh").hidden=!fd.saved||!typedLines().some(savedFor)};
 // One food or meal per line. Lines that don't work go back in the box
-function logTyped(){
-  const lines=$("fd-text").value.split(/\n+/).map(t=>t.trim()).filter(Boolean),day=fdDay;if(!lines.length){foodSay("Type what you ate first.",true);return}
+function logTyped(fresh){
+  const lines=typedLines(),day=fdDay;if(!lines.length){foodSay("Type what you ate first.",true);return}
   foodJob(async()=>{
     const rows=[];
     while(lines.length){
-      const line=lines[0],phrase=phraseOf(line),hit=fd.saved.find(s=>s.phrase===phrase);
+      const line=lines[0],phrase=phraseOf(line),again=relative(phrase),hit=fresh?null:savedFor(line),before=again||/\busual\b/.test(phrase)?dayBefore(day):[];
       try{
+        if(again&&!before.length)throw Object.assign(new Error("Food"),{code:"empty"});
         if(hit)rows.push(...await putFoods(hit.items,day,phrase));
+        else if(YESTERDAY.test(phrase))rows.push(...await putFoods(before,day,""));
         else{
-          foodSay("Working out "+line.slice(0,60)+"…");
-          const got=withChecks(await Data.readFood({text:line,known:knownFoods(line)})),put=await putFoods(got,day,phrase);
-          rows.push(...put);if(!got.some(x=>x.check))await savePhrase(phrase,put);
+          foodSay("Working out "+line.slice(0,60)+"… Looking up a brand can take a minute.");
+          const got=withChecks(await Data.readFood({text:line,known:fresh?[]:knownFoods(line),before:before.map(plainFood)}),fresh),put=await putFoods(got,day,again?"":phrase);
+          rows.push(...put);if(!again&&!got.some(x=>x.check))await savePhrase(phrase,put);
         }
       }catch(e){
         $("fd-text").value=lines.join("\n");keepFoodDraft();fdLast=rows.map(r=>r.id);foodSay((e.code&&FOOD_ERR[e.code])||foodProblem(e)+" What you typed is still in the box.",true);return}
-      lines.shift();$("fd-text").value=lines.join("\n");keepFoodDraft();
+      lines.shift();$("fd-text").value=lines.join("\n");keepFoodDraft();showFresh();
     }
     fdLast=rows.map(r=>r.id);added(rows);
   });
@@ -267,15 +315,15 @@ async function smallPhoto(file){
   c.width=Math.round(pic.width*s);c.height=Math.round(pic.height*s);c.getContext("2d").drawImage(pic,0,0,c.width,c.height);pic.close();
   return c.toDataURL("image/jpeg",.9).split(",")[1];
 }
-function logLabel(file){
+function logPhoto(file){
   const text=$("fd-text").value.trim(),day=fdDay,named=text.replace(/[^a-z]/gi,"").length>2?phraseOf(text):"";
   foodJob(async()=>{
-    foodSay("Reading the label…");let image;
+    foodSay("Looking at the photo… This can take a minute.");let image;
     try{image=await smallPhoto(file)}catch(e){foodSay("That photo couldn't be opened. Try taking it again.",true);return}
     try{
       const got=withChecks(await Data.readFood({text,image,known:knownFoods(text)})),put=await putFoods(got,day,named);
-      $("fd-text").value="";keepFoodDraft();if(named&&!got.some(x=>x.check))await savePhrase(named,put);added(put);
-    }catch(e){foodSay(e.code==="unreadable"?"I couldn't read that label. Get closer, with the nutrition table in focus.":(e.code&&FOOD_ERR[e.code])||foodProblem(e),true)}
+      $("fd-text").value="";keepFoodDraft();showFresh();if(named&&!relative(named)&&!got.some(x=>x.check||x.source==="photo"))await savePhrase(named,put);added(put);
+    }catch(e){foodSay(e.code==="unreadable"?"I couldn't make that out. For a label, get closer with the nutrition table in focus. For a meal, get the whole plate in.":(e.code&&FOOD_ERR[e.code])||foodProblem(e),true)}
   });
 }
 function goFoodDay(day){
@@ -302,7 +350,7 @@ async function readOldFood(text,who){
     days.push({day,kind:DAY_KINDS[rec.dayType]?rec.dayType:null,done:null});
   }
   const phrases=new Set();
-  for(const [k,items] of Object.entries(d.library||{})){const phrase=phraseOf(k),list=(Array.isArray(items)?items:[]).map(item).filter(Boolean);if(phrase&&list.length&&!phrases.has(phrase)){phrases.add(phrase);saved.push({phrase,items:list})}}
+  for(const [k,items] of Object.entries(d.library||{})){const phrase=phraseOf(k),list=(Array.isArray(items)?items:[]).map(item).filter(Boolean);if(phrase&&!relative(phrase)&&list.length&&!phrases.has(phrase)){phrases.add(phrase);saved.push({phrase,items:list})}}
   return {entries,days,saved};
 }
 $("fd-old-go").addEventListener("click",async()=>{
@@ -322,9 +370,10 @@ $("fd-old-go").addEventListener("click",async()=>{
 
 $("fd-prev").addEventListener("click",()=>goFoodDay(addDays(fdDay,-1)));
 $("fd-next").addEventListener("click",()=>{if(fdDay<isoDay(today))goFoodDay(addDays(fdDay,1))});
-$("fd-text").addEventListener("input",keepFoodDraft);
-$("fd-go").addEventListener("click",logTyped);
-$("fd-photo").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)logLabel(f)});
+$("fd-text").addEventListener("input",()=>{keepFoodDraft();showFresh()});
+$("fd-go").addEventListener("click",()=>logTyped());
+$("fd-fresh").addEventListener("click",()=>logTyped(true));
+$("fd-photo").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)logPhoto(f)});
 $("fd-same").addEventListener("click",()=>logCopies(foodOf(addDays(fdDay,-1)).filter(e=>!e.check_note)));
 $("fd-undo").addEventListener("click",()=>{const ids=fdLast;foodJob(async()=>{ids.forEach(id=>{clearTimeout(fdTimers[id]);delete fdTimers[id]});await Data.deleteFood(ids);fd.entries=fd.entries.filter(e=>!ids.includes(e.id));fdLast=[];foodSay("Undone.")})});
 $("fd-done").addEventListener("click",()=>{const r=dayRec(fdDay);setDay(fdDay,{done:r&&r.done?null:true})});

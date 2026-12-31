@@ -232,7 +232,7 @@
 <div id="fd-ask" class="card" hidden>
 <h2>Food log</h2>
 <p>JJ has switched this on for you. It's optional, and the rest of the app works the same without it.</p>
-<p>If you agree, the app stores what you eat and when. Only you and JJ can see it. What you type and any label photos go to Anthropic's AI to work out the calories and macros, without your name. Photos aren't kept in the app.</p>
+<p>If you agree, the app stores what you eat and when. Only you and JJ can see it. What you type and any food photos go to Anthropic's AI to work out the calories and macros, without your name. If you name a brand or restaurant, it may search the web for it. Photos aren't kept in the app, but keep faces out of them.</p>
 <p>The numbers are estimates, not medical advice. If tracking food isn't good for you, leave this off and tell JJ.</p>
 <p id="fd-no-say">You can stop at any time, which deletes everything you've logged here.</p>
 <button type="button" class="main" id="fd-yes">I agree, start my food log</button>
@@ -246,8 +246,9 @@
 <div id="fd-add">
 <label class="q" for="fd-text">What did you eat?</label>
 <textarea id="fd-text" maxlength="2000" placeholder="Like 2 eggs on toast. Put each meal on its own line"></textarea>
-<div class="fdgo"><button type="button" class="main" id="fd-go"><i class="spin"></i><span>Log it</span></button><label class="upl"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span>Label photo</span><input type="file" accept="image/*" id="fd-photo"></label></div>
-<p class="sub">For a label photo, type the name and how much you had first.</p>
+<div class="fdgo"><button type="button" class="main" id="fd-go"><i class="spin"></i><span>Log it</span></button><label class="upl"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span>Photo</span><input type="file" accept="image/*" id="fd-photo"></label></div>
+<button type="button" class="link" id="fd-fresh" hidden>Work it out fresh, ignoring my saved numbers</button>
+<p class="sub">Take a photo of a label, a pack or your plate. Labels are the most accurate. Type the name and how much you had first if you know.</p>
 <h3 class="rh" id="fd-quick-h">Tap to log again</h3>
 <div id="fd-quick"></div>
 <button type="button" class="btn2" id="fd-same" hidden></button>
@@ -257,7 +258,7 @@
 <div id="fd-list"></div>
 <button type="button" class="btn2" id="fd-done" hidden></button>
 <p class="sub" id="fd-done-say"></p>
-<div class="card"><h3>Last 7 days</h3><div id="fd-week"></div><p id="fd-avg"></p><p id="fd-hard" hidden></p><p class="sub">Faded days aren't finished, so they don't count.</p></div>
+<div class="card"><h3>Last 7 days</h3><div id="fd-week"></div><p id="fd-avg"></p><p id="fd-hard" hidden></p><p class="sub">Faded days aren't finished, so they don't count.</p><div class="fdbtns"><button type="button" class="btn2" data-fdcopy="7">Copy my week</button><button type="button" class="btn2" data-fdcopy="14">Copy 14 days</button></div><p class="msg" id="fd-copy-msg" role="status"></p><textarea id="fd-copy" readonly hidden aria-label="Your food log as text"></textarea></div>
 <details class="dlone" id="fd-saved"><summary><b id="fd-saved-n"></b></summary><input id="fd-find" placeholder="Search your saved foods" aria-label="Search your saved foods" autocomplete="off"><div id="fd-found"></div></details>
 <details class="dlone" id="fd-old" hidden><summary><b>Move over from Food Log</b></summary><p class="sub">In Food Log, open Settings, then Data. Copy all of it and paste it here.</p><textarea id="fd-old-text" aria-label="Text from Food Log" spellcheck="false" autocomplete="off"></textarea><button type="button" class="btn2" id="fd-old-go">Move it over</button><p class="msg" id="fd-old-msg" role="status"></p></details>
 <details class="dlone" id="fd-stop"><summary><b>Stop using the food log</b></summary><p class="sub">This withdraws your agreement and deletes your food log. The rest of the app stays the same.</p><button type="button" class="btn2 calbad" id="fd-stop-go">Stop and delete my food log</button><p class="msg" id="fd-stop-msg" role="status"></p></details>
